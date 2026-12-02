@@ -15,6 +15,9 @@ async function bookAppointment({ slotId, patientId, type }) {
     const slot = await slotRepository.findForUpdate(client, normalizedSlotId);
     if (!slot) throw httpError(404, "Không tìm thấy khung giờ");
     if (slot.status !== "available") throw httpError(409, "Khung giờ đã được đặt");
+    if (await appointmentRepository.hasLivePendingOfferForSlot(client, normalizedSlotId)) {
+      throw httpError(409, "Khung giờ đang được giữ chỗ cho danh sách chờ");
+    }
 
     await slotRepository.updateStatus(client, normalizedSlotId, "booked");
     const appointment = await appointmentRepository.create(client, {

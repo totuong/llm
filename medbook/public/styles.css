@@ -1325,3 +1325,51 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* ─────────────────────────────  DANH SÁCH CHỜ  ───────────────────────────── */
+
+.offer-panel {
+  border-color: var(--brand-line);
+}
+
+.offers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding: 0 var(--gap-5) var(--gap-5);
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-3) var(--gap-4);
+  padding: var(--gap-4);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-md);
+  background: var(--brand-tint);
+}
+
+.offer-main {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--gap-1);
+}
+
+.offer-countdown {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--now);
+}
+
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.offer .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

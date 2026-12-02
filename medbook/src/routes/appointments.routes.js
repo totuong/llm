@@ -1,5 +1,6 @@
 const express = require("express");
 const appointmentService = require("../services/appointmentService");
+const offerService = require("../services/offerService");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 
@@ -44,12 +45,17 @@ router.post("/appointments/:id/confirm", demoAuth, requireRole("staff"), async (
 
 router.post("/appointments/:id/cancel", demoAuth, async (req, res, next) => {
   try {
-    res.json({
-      data: await appointmentService.cancelAppointment({
-        appointmentId: req.params.id,
-        user: req.user,
-      }),
+    const cancelled = await appointmentService.cancelAppointment({
+      appointmentId: req.params.id,
+      user: req.user,
     });
+    // Post-commit hook: the cancel is already committed, an Offer Engine failure must not fail it.
+    try {
+      await offerService.processSlotAvailable(cancelled.slotId);
+    } catch (error) {
+      console.warn("Offer Engine lỗi sau khi hủy lịch:", error.message);
+    }
+    res.json({ data: cancelled });
   } catch (error) {
     next(error);
   }

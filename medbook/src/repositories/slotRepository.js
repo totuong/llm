@@ -69,22 +69,42 @@ async function findForUpdate(client, slotId) {
   return result.rows[0] || null;
 }
 
+// Locks the slot row and reports whether it still meets the 30-minute lead time,
+// comparing in Asia/Ho_Chi_Minh local time (FR-012, FR-014, HT-GAP-23).
+async function findForOfferEngine(client, slotId) {
+  const result = await client.query(
+    `select
+       s.id, s.doctor_id, s.status, d.specialization_id,
+       (s.date + s.start_time) at time zone 'Asia/Ho_Chi_Minh' >= now() + interval '30 minutes'
+         as "leadTimeOk"
+     from slots s
+     join doctors d on d.id = s.doctor_id
+     where s.id = $1
+     for update of s`,
+    [slotId],
+  );
+  return result.rows[0] || null;
+}
+
 async function updateStatus(client, slotId, status) {
   await client.query("update slots set status = $2 where id = $1", [slotId, status]);
 }
 
 async function updateSlot({ id, startTime, endTime, status }) {
   const rows = await query(
-    `update slots
+    `with previous as (select id, status from slots where id = $1 for update)
+     update slots s
      set
-       start_time = coalesce($2, start_time),
-       end_time = coalesce($3, end_time),
-       status = coalesce($4, status)
-     where id = $1
-     returning id`,
+       start_time = coalesce($2, s.start_time),
+       end_time = coalesce($3, s.end_time),
+       status = coalesce($4, s.status)
+     from previous
+     where s.id = previous.id
+     returning s.id, previous.status as "previousStatus"`,
     [id, startTime || null, endTime || null, status || null],
   );
-  return rows[0] ? findDetailedById(rows[0].id) : null;
+  if (!rows[0]) return null;
+  return { ...(await findDetailedById(rows[0].id)), previousStatus: rows[0].previousStatus };
 }
 
 module.exports = {
@@ -95,6 +115,7 @@ module.exports = {
   createSlot,
   findDetailedById,
   findForUpdate,
+  findForOfferEngine,
   updateStatus,
   updateSlot,
 };

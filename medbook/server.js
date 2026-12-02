@@ -6,6 +6,9 @@ const { seed } = require("./src/db/seed");
 const authRoutes = require("./src/routes/auth.routes");
 const doctorRoutes = require("./src/routes/doctors.routes");
 const appointmentRoutes = require("./src/routes/appointments.routes");
+const offerRoutes = require("./src/routes/offers.routes");
+const waitingListRoutes = require("./src/routes/waitingList.routes");
+const offerService = require("./src/services/offerService");
 
 const PORT = Number(process.env.PORT || 4300);
 
@@ -26,6 +29,8 @@ app.get("/health", async (req, res, next) => {
 app.use("/api", authRoutes);
 app.use("/api", doctorRoutes);
 app.use("/api", appointmentRoutes);
+app.use("/api", offerRoutes);
+app.use("/api", waitingListRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy API" });
@@ -49,9 +54,22 @@ async function migrateAndSeed(options = {}) {
 async function start() {
   await waitForDatabase();
   await migrateAndSeed();
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`MedBook đang chạy tại http://localhost:${PORT}`);
   });
+
+  // FR-010: sweep at most every 60s; tests import app without start(), so no timer runs there.
+  if (process.env.OFFER_SWEEPER_DISABLED !== "true") {
+    const intervalMs = Math.min(Number(process.env.OFFER_SWEEPER_INTERVAL_MS) || 30000, 60000);
+    offerService.startSweeper(intervalMs);
+  }
+
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.once(signal, async () => {
+      await offerService.stopSweeper();
+      server.close(() => pool.end().finally(() => process.exit(0)));
+    });
+  }
 }
 
 if (require.main === module) {

@@ -148,6 +148,16 @@
 
         <!-- ───────────  BỆNH NHÂN  ─────────── -->
         <section id="patientView" class="view">
+          <section id="offerPanel" class="panel offer-panel hidden" aria-live="polite">
+            <header class="panel-head">
+              <div>
+                <h2>Đề xuất từ danh sách chờ</h2>
+                <p>Có khung giờ trống khớp yêu cầu chờ của bạn. Hãy phản hồi trước khi hết hạn.</p>
+              </div>
+            </header>
+            <div id="myOffers" class="offers"></div>
+          </section>
+
           <dl class="statbar">
             <div><dt>Bác sĩ hiển thị</dt><dd id="doctorMetric">0</dd></div>
             <div><dt>Lịch của tôi</dt><dd id="myAppointmentMetric">0</dd></div>
@@ -257,6 +267,44 @@
               <div id="manageSlots" class="rail-wrap"></div>
             </section>
           </div>
+
+          <section id="waitingListPanel" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Danh sách chờ</h2>
+                <p>Tiếp nhận bệnh nhân; thứ tự hiển thị là thứ tự nhận đề xuất.</p>
+              </div>
+              <button id="refreshWaitingList" class="btn btn--quiet" type="button">Tải lại</button>
+            </header>
+
+            <form id="waitingForm" class="newslot">
+              <div class="newslot-times">
+                <label class="field">
+                  <span class="field-label">Bệnh nhân</span>
+                  <select id="waitPatient"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Chuyên khoa</span>
+                  <select id="waitSpecialization"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Mức ưu tiên</span>
+                  <select id="waitPriority">
+                    <option value="normal">Thông thường</option>
+                    <option value="high">Ưu tiên cao</option>
+                    <option value="urgent">Khẩn cấp</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">
+                <span class="field-label">Bác sĩ chỉ định</span>
+                <select id="waitDoctor"></select>
+              </label>
+              <button type="submit" class="btn btn--primary btn--block">Thêm vào danh sách chờ</button>
+            </form>
+
+            <div id="waitingList" class="doctors"></div>
+          </section>
         </section>
       </main>
     </div>

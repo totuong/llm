@@ -2,11 +2,94 @@ import { state, labels } from "../state.js";
 import { api, el, escapeHtml, toast, updateMetric } from "../api.js";
 import {
   appointmentChip,
+  dayLabel,
   empty,
   monogram,
   onClick,
   renderRail,
 } from "../ui.js";
+
+/* ─────────────  Đề xuất từ danh sách chờ (polling GET /api/my-offers)  ───────────── */
+
+const OFFER_POLL_MS = 15000;
+let offerPollTimer = null;
+let countdownTimer = null;
+
+function tickCountdowns() {
+  document.querySelectorAll("[data-expires]").forEach((node) => {
+    const left = Math.max(0, Date.parse(node.dataset.expires) - Date.now());
+    const minutes = Math.floor(left / 60000);
+    const seconds = Math.floor((left % 60000) / 1000);
+    node.textContent = left
+      ? `Còn ${minutes}:${String(seconds).padStart(2, "0")}`
+      : "Đã hết hạn";
+    if (!left) {
+      node.closest("[data-offer-card]").querySelectorAll("button").forEach((button) => {
+        button.disabled = true;
+      });
+    }
+  });
+}
+
+export async function loadMyOffers() {
+  if (state.user?.role !== "patient") return;
+
+  const offers = await api("/api/my-offers");
+  el("offerPanel").classList.toggle("hidden", !offers.length);
+  const list = el("myOffers");
+  list.innerHTML = offers
+    .map(
+      (offer) => `
+        <article class="offer" data-offer-card>
+          <div class="offer-main">
+            <span class="rail-title">${escapeHtml(offer.doctorName)}</span>
+            <span class="rail-meta">${escapeHtml(offer.specialization)} · Phòng ${escapeHtml(offer.room)}</span>
+            <span class="rail-meta num">
+              ${escapeHtml(dayLabel(offer.date))} · ${escapeHtml(offer.startTime)}–${escapeHtml(offer.endTime)}
+            </span>
+          </div>
+          <span class="offer-countdown num" data-expires="${escapeHtml(offer.expiresAt)}"></span>
+          <div class="offer-actions">
+            <button class="btn btn--primary btn--sm" data-accept="${escapeHtml(offer.id)}" data-type="in_person">
+              Nhận · khám trực tiếp
+            </button>
+            <button class="btn btn--quiet btn--sm" data-accept="${escapeHtml(offer.id)}" data-type="online">
+              Nhận · online
+            </button>
+            <button class="btn btn--danger btn--sm" data-decline="${escapeHtml(offer.id)}">Từ chối</button>
+          </div>
+        </article>
+      `,
+    )
+    .join("");
+  tickCountdowns();
+
+  onClick(list, "[data-accept]", (button) =>
+    respondToOffer(button.dataset.accept, "accept", { type: button.dataset.type }),
+  );
+  onClick(list, "[data-decline]", (button) => respondToOffer(button.dataset.decline, "decline"));
+}
+
+async function respondToOffer(id, action, body = {}) {
+  await api(`/api/my-offers/${id}/${action}`, { method: "POST", body: JSON.stringify(body) });
+  toast(action === "accept" ? "Đã nhận lịch khám, chờ nhân viên xác nhận" : "Đã từ chối đề xuất");
+  await loadMyOffers();
+  if (action === "accept") window.dispatchEvent(new CustomEvent("medbook:reload"));
+}
+
+export function startOfferPolling() {
+  stopOfferPolling();
+  offerPollTimer = window.setInterval(() => loadMyOffers().catch(() => {}), OFFER_POLL_MS);
+  countdownTimer = window.setInterval(tickCountdowns, 1000);
+  return loadMyOffers();
+}
+
+export function stopOfferPolling() {
+  window.clearInterval(offerPollTimer);
+  window.clearInterval(countdownTimer);
+  offerPollTimer = null;
+  countdownTimer = null;
+}
 
 export async function loadSpecializations() {
   state.specializations = await api("/api/specializations");

@@ -79,6 +79,34 @@ async function countActiveBySlot(slotId) {
   return rows[0].count;
 }
 
+async function hasLivePendingOfferForSlot(client, slotId) {
+  const result = await client.query(
+    `select exists (
+       select 1 from appointment_offers
+       where slot_id = $1 and status = 'pending' and expires_at > now()
+     ) as "held"`,
+    [slotId],
+  );
+  return result.rows[0].held;
+}
+
+async function hasOverlappingActiveForPatient(client, patientId, slotId) {
+  const result = await client.query(
+    `select exists (
+       select 1 from appointments a
+       join slots s on s.id = a.slot_id
+       join slots t on t.id = $2
+       where a.patient_id = $1
+         and a.status in ('booked', 'confirmed')
+         and s.date = t.date
+         and s.start_time < t.end_time
+         and s.end_time > t.start_time
+     ) as "overlaps"`,
+    [patientId, slotId],
+  );
+  return result.rows[0].overlaps;
+}
+
 async function confirmBooked(id) {
   const rows = await query(
     "update appointments set status = 'confirmed' where id = $1 and status = 'booked' returning id",
@@ -96,5 +124,7 @@ module.exports = {
   findForUpdate,
   updateStatus,
   countActiveBySlot,
+  hasLivePendingOfferForSlot,
+  hasOverlappingActiveForPatient,
   confirmBooked,
 };

@@ -1,6 +1,12 @@
 import { state, labels } from "../state.js";
 import { api, el, escapeHtml, toast, updateMetric } from "../api.js";
-import { appointmentChip, onClick, renderRail, slotChip } from "../ui.js";
+import { appointmentChip, empty, onClick, renderRail, slotChip } from "../ui.js";
+
+const PRIORITY_CHIPS = {
+  urgent: '<span class="chip chip--busy">Khẩn cấp</span>',
+  high: '<span class="chip chip--pending">Ưu tiên cao</span>',
+  normal: '<span class="chip chip--plain">Thông thường</span>',
+};
 
 export function renderSlotDoctorOptions() {
   el("slotDoctor").innerHTML = state.doctors.length
@@ -131,4 +137,66 @@ export async function updateSlot(id, changes) {
   await api(`/api/slots/${id}`, { method: "PUT", body: JSON.stringify(changes) });
   toast(changes.status === "available" ? "Đã mở lại khung giờ" : "Đã chặn khung giờ");
   await loadManageSlots();
+}
+
+/* ─────────────  Danh sách chờ  ───────────── */
+
+export function renderWaitingFormOptions() {
+  el("waitPatient").innerHTML = state.users
+    .filter((user) => user.role === "patient")
+    .map((user) => `<option value="${escapeHtml(user.patientId)}">${escapeHtml(user.name)}</option>`)
+    .join("");
+  el("waitSpecialization").innerHTML = state.specializations
+    .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`)
+    .join("");
+  renderWaitDoctorOptions();
+}
+
+export function renderWaitDoctorOptions() {
+  const specializationId = Number(el("waitSpecialization").value);
+  el("waitDoctor").innerHTML = [
+    '<option value="">Bác sĩ nào cũng được</option>',
+    ...state.doctors
+      .filter((doctor) => doctor.specializationId === specializationId)
+      .map((doctor) => `<option value="${escapeHtml(doctor.id)}">${escapeHtml(doctor.name)}</option>`),
+  ].join("");
+}
+
+export async function loadWaitingList() {
+  if (state.user.role !== "staff") return;
+
+  const entries = await api("/api/waiting-list");
+  el("waitingList").innerHTML = entries.length
+    ? entries
+        .map(
+          (entry) => `
+            <article class="doctor">
+              <div class="doctor-main">
+                <span class="doctor-name">${escapeHtml(entry.patientName)}</span>
+                <p class="doctor-meta">
+                  ${escapeHtml(entry.specialization)} · ${escapeHtml(entry.doctorName || "Bác sĩ nào cũng được")}
+                  · <span class="mono">${escapeHtml(entry.phone)}</span>
+                </p>
+              </div>
+              ${PRIORITY_CHIPS[entry.priority] || ""}
+            </article>
+          `,
+        )
+        .join("")
+    : empty("Chưa có bệnh nhân nào trong danh sách chờ.");
+}
+
+export async function addToWaitingList(event) {
+  event.preventDefault();
+  await api("/api/waiting-list", {
+    method: "POST",
+    body: JSON.stringify({
+      patientId: Number(el("waitPatient").value),
+      specializationId: Number(el("waitSpecialization").value),
+      doctorId: el("waitDoctor").value ? Number(el("waitDoctor").value) : null,
+      priority: el("waitPriority").value,
+    }),
+  });
+  toast("Đã thêm vào danh sách chờ");
+  await loadWaitingList();
 }
