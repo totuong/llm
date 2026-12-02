@@ -54,6 +54,51 @@ async function migrate() {
       on appointments(slot_id)
       where status in ('booked', 'confirmed');
 
+    create table if not exists waiting_list_entries (
+      id serial primary key,
+      patient_id integer not null references patients(id),
+      specialization_id integer not null references specializations(id),
+      doctor_id integer references doctors(id),
+      priority varchar(20) not null default 'normal' check (priority in ('urgent', 'high', 'normal')),
+      status varchar(20) not null default 'waiting' check (status in ('waiting', 'booked', 'cancelled')),
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+
+    create index if not exists idx_wle_matching
+      on waiting_list_entries (specialization_id, status, priority, created_at, id);
+
+    create unique index if not exists idx_wle_unique_active_patient_spec
+      on waiting_list_entries (patient_id, specialization_id)
+      where status = 'waiting';
+
+    create table if not exists appointment_offers (
+      id serial primary key,
+      waiting_list_entry_id integer not null references waiting_list_entries(id),
+      slot_id integer not null references slots(id),
+      patient_id integer not null references patients(id),
+      status varchar(20) not null default 'pending' check (status in ('pending', 'accepted', 'rejected', 'expired', 'revoked')),
+      expires_at timestamptz not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+
+    create unique index if not exists idx_offers_single_active_per_slot
+      on appointment_offers (slot_id)
+      where status = 'pending';
+
+    create unique index if not exists idx_offers_single_active_per_patient
+      on appointment_offers (patient_id)
+      where status = 'pending';
+
+    create unique index if not exists idx_offers_no_repeat_rejected_slot
+      on appointment_offers (patient_id, slot_id)
+      where status in ('rejected', 'expired');
+
+    create index if not exists idx_offers_expiry_sweep
+      on appointment_offers (expires_at)
+      where status = 'pending';
+
   `);
 }
 

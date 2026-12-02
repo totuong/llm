@@ -3,6 +3,8 @@ const { pool } = require("./pool");
 async function resetData() {
   await pool.query(`
     truncate table
+      appointment_offers,
+      waiting_list_entries,
       appointments,
       slots,
       doctors,
@@ -103,12 +105,21 @@ async function seed(options = {}) {
       status = excluded.status,
       type = excluded.type;
 
+    -- Nạp mẫu danh sách chờ bằng ON CONFLICT DO NOTHING để giữ tính idempotent,
+    -- không ghi đè dữ liệu người dùng và không đụng chuyên khoa 1 (Tim mạch) hay slot 1-2 của 14 test cũ.
+    insert into waiting_list_entries (id, patient_id, specialization_id, doctor_id, priority, status) values
+      (1, 4, 2, null, 'high', 'waiting'),
+      (2, 5, 3, 3, 'normal', 'waiting')
+    on conflict do nothing;
+
     select setval('patients_id_seq', coalesce((select max(id) from patients), 1));
     select setval('users_id_seq', coalesce((select max(id) from users), 1));
     select setval('specializations_id_seq', coalesce((select max(id) from specializations), 1));
     select setval('doctors_id_seq', coalesce((select max(id) from doctors), 1));
     select setval('slots_id_seq', coalesce((select max(id) from slots), 1));
     select setval('appointments_id_seq', coalesce((select max(id) from appointments), 1));
+    select setval('waiting_list_entries_id_seq', coalesce((select max(id) from waiting_list_entries), 1));
+    select setval('appointment_offers_id_seq', coalesce((select max(id) from appointment_offers), 1));
   `);
 }
 
