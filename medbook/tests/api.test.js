@@ -76,6 +76,20 @@ test("patient can book an available slot", async () => {
   assert.equal(body.data.type, "online");
 });
 
+test("patients only see their own appointments", async () => {
+  const an = await request("/api/my-appointments", { headers: headers(1) });
+  const linh = await request("/api/my-appointments", { headers: headers(3) });
+
+  assert.equal(an.response.status, 200);
+  assert.equal(linh.response.status, 200);
+  assert.deepEqual(an.body.data.map((appointment) => appointment.id), [1]);
+  assert.deepEqual(linh.body.data.map((appointment) => appointment.id), [2]);
+  assert.equal(an.body.data[0].patientId, 1);
+  assert.equal(linh.body.data[0].patientId, 2);
+  assert.equal(an.body.data[0].status, "booked");
+  assert.equal(linh.body.data[0].status, "confirmed");
+});
+
 test("patient cannot book an already booked slot", async () => {
   const { response, body } = await request("/api/appointments", {
     method: "POST",
