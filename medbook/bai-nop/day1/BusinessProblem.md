@@ -1,0 +1,37 @@
+# Business Problem Canvas — Quản lý linh hoạt danh sách chờ
+
+**MedBook · Activity 1 · Bước 1**
+
+| Mục | Phân loại | Tổng hợp nghiệp vụ | Căn cứ |
+| --- | --- | --- | --- |
+| **Business Problem — Vấn đề nghiệp vụ** | In Scope | Khi khung giờ khám (slot) bất ngờ trống, chẳng hạn do bệnh nhân hủy lịch, MedBook hiện trả khung giờ về trạng thái còn trống. Việc tìm và liên hệ bệnh nhân trong danh sách chờ vẫn diễn ra thủ công bên ngoài MedBook. | [Yêu cầu mới — Vấn đề][yc-vd], [Hiện trạng — Phạm vi, §4][ht01], [HT-BR-09][br09] |
+| **Pain Points — Điểm vướng mắc** | In Scope · **Cần xác nhận** | Nhân viên phải gọi hoặc nhắn tin cho từng bệnh nhân trong danh sách chờ. MedBook chưa hỗ trợ chọn bệnh nhân phù hợp, gửi đề xuất hoặc theo dõi hạn phản hồi. **Cần xác nhận** tần suất khung giờ trống đột ngột, khối lượng liên hệ thủ công và tỷ lệ khung giờ được lấp lại hiện nay. | [Yêu cầu mới — Vấn đề][yc-vd], [Hiện trạng — Phạm vi, §4][ht01] |
+| **Business Goal — Mục tiêu nghiệp vụ** | In Scope | Hỗ trợ bệnh viện điều phối lại khung giờ vừa khả dụng bằng cách tự động xác định bệnh nhân phù hợp nhất trong danh sách chờ, gửi đề xuất và chuyển sang bệnh nhân tiếp theo khi cần. Yêu cầu cũng nêu xử lý xung đột lịch và thông báo cho các bên liên quan. | [Yêu cầu mới — Yêu cầu mới][yc-moi] |
+| **Stakeholders — Bên liên quan** | In Scope · Constraint · **Cần xác nhận** | **Bệnh nhân (`patient`)** là người đặt lịch và là người nhận, phản hồi đề xuất theo yêu cầu mới. **Nhân viên (`staff`)** đang điều phối lịch và liên hệ thủ công. **Bệnh viện** là bên nêu yêu cầu. **Bác sĩ** là đối tượng có lịch làm việc và dữ liệu được dùng để xét sự phù hợp. Bác sĩ không đăng nhập hoặc thao tác trên MedBook. **Cần xác nhận** quyền của từng vai trò trong danh sách chờ, người có thẩm quyền chốt chính sách và bác sĩ có thuộc nhóm nhận thông báo hay không. | [Yêu cầu mới — Vấn đề và yêu cầu mới][yc], [Hiện trạng — Phạm vi, §2][ht01], [Constitution v2.0.0, Nguyên tắc I][const] |
+| **Expected Value — Giá trị kỳ vọng** | In Scope · **Cần xác nhận** | Giảm việc nhân viên phải liên hệ từng người, tạo cơ hội để bệnh nhân đang chờ tiếp cận khung giờ phù hợp vừa trống, và giúp bệnh viện tận dụng khung giờ khám khả dụng. Đây là lợi ích kỳ vọng rút ra từ vấn đề và yêu cầu. **Cần xác nhận** số liệu gốc, cách đo và mức cải thiện mong muốn. | [Yêu cầu mới — Vấn đề và yêu cầu mới][yc] |
+| **In Scope — Trong phạm vi** | In Scope · **Cần xác nhận** | Yêu cầu đã nêu gồm xác định ứng viên khi khung giờ trở nên khả dụng, xét mức ưu tiên y tế, thời gian chờ và sự phù hợp chuyên khoa/bác sĩ, gửi đề xuất có hạn phản hồi X phút, chuyển sang ứng viên tiếp theo khi bị từ chối hoặc hết hạn, xử lý xung đột lịch và thông báo cho các bên liên quan trong luồng này. **Cần xác nhận** các quyết định chi tiết trong bảng bên dưới. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [Constitution v2.0.0, Nguyên tắc IV–V][const] |
+| **Out of Scope — Ngoài phạm vi** | Out of Scope · **Cần xác nhận** | Mở rộng vai trò đăng nhập như Admin hoặc bác sĩ, quản lý hồ sơ bệnh nhân/bác sĩ, đổi lịch hẹn hiện hữu như một chức năng độc lập và thông báo ngoài luồng danh sách chờ. Phạm vi ảnh hưởng của việc xử lý xung đột lên luồng đặt lịch hiện hành là **Cần xác nhận**. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [Hiện trạng — Phạm vi, §4][ht01], [Constitution v2.0.0, Nguyên tắc I, IV–V][const] |
+| **Constraints — Ràng buộc** | Constraint · **Cần xác nhận** | Giữ hai vai trò `patient` và `staff`, với bác sĩ là dữ liệu. Giữ các quy tắc hiện hành làm căn cứ, gồm quyền thao tác trên lịch hẹn, một lịch hẹn đang hoạt động tối đa trên mỗi khung giờ và điều kiện mở lại khung giờ. Hiện trạng chưa có danh sách chờ, đề xuất, thông báo nghiệp vụ hoặc dữ liệu ưu tiên y tế. **Cần xác nhận** mọi thay đổi có thể ảnh hưởng đến quy tắc hiện hành, nguồn dữ liệu ưu tiên y tế và quy ước thời gian dùng cho các hạn mới. | [Constitution v2.0.0, Nguyên tắc I–V][const], [Business Rules hiện hành][rules], [Hiện trạng — Phạm vi, §4][ht01], [HT-ENT-01][ht04], [HT-GAP-23][ht08] |
+| **Success Criteria — Tiêu chí thành công** | In Scope · **Cần xác nhận** | Khi có khung giờ khả dụng thuộc phạm vi và có ứng viên phù hợp, xác định được ứng viên phù hợp nhất theo các tiêu chí nêu trong yêu cầu và gửi đề xuất với hạn phản hồi. Khi ứng viên từ chối hoặc hết hạn mà chưa phản hồi, chuyển được sang ứng viên tiếp theo nếu có. Xung đột lịch được xử lý và các bên liên quan được thông báo theo điều kiện đã xác nhận. **Cần xác nhận** cách xác định kết quả đạt cho từng tình huống, cách đo hiệu quả vận hành và ngưỡng mục tiêu. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [Constitution v2.0.0, Nguyên tắc II và V][const] |
+
+## Các quyết định còn mở
+
+| Hạng mục | Nội dung cần làm rõ | Căn cứ |
+| --- | --- | --- |
+| Danh sách chờ và quyền thao tác | **Cần xác nhận** ai có thể ghi danh, xem, cập nhật hoặc rút tên, ai chịu trách nhiệm quản lý và trạng thái nào được dùng cho mục chờ và đề xuất. Yêu cầu mới nêu bệnh nhân phản hồi đề xuất. Chủ thể chịu trách nhiệm quyết định các quyền còn lại chưa được xác định. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [Constitution v2.0.0 — Bối cảnh bất biến][const] |
+| Khung giờ đủ điều kiện | **Cần xác nhận** trường hợp hủy lịch nào kích hoạt việc xét danh sách chờ, bao gồm lịch chờ xác nhận hoặc đã xác nhận và bên thực hiện hủy. Cũng cần làm rõ việc nhân viên mở lại khung giờ bị chặn hoặc tạo khung giờ mới có nằm trong cụm “trở nên khả dụng” hay không. | [Yêu cầu mới — Vấn đề và yêu cầu mới][yc], [HT-BR-09][br09], [HT-BR-14 đến HT-BR-16][ht02], [HT-GAP-19][ht08] |
+| Chọn bệnh nhân | **Cần xác nhận** mức và nguồn thông tin ưu tiên y tế, ai xác định mức ưu tiên, mốc tính thời gian chờ, cách đánh giá phù hợp chuyên khoa/bác sĩ, thứ tự áp dụng các tiêu chí, cách xử lý khi ngang nhau và khi hết ứng viên. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [HT-ENT-01][ht04], [Constitution v2.0.0 — Bối cảnh bất biến][const] |
+| Phản hồi và kết quả đề xuất | **Cần xác nhận** giá trị X, mốc bắt đầu tính hạn, quy ước thời gian, cách xử lý phản hồi sau hạn và kết quả khi bệnh nhân chấp nhận. Cần làm rõ khung giờ có còn mở cho đặt lịch thông thường trong lúc chờ phản hồi và lịch phát sinh có cần nhân viên xác nhận theo luồng hiện hành hay không. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [HT-BR-05 đến HT-BR-10][ht02], [HT-GAP-23][ht08] |
+| Xung đột lịch | **Cần xác nhận** thế nào là xung đột, kiểm tra ở thời điểm nào, xử lý ra sao, ai có quyền quyết định và phạm vi áp dụng. Hiện trạng giới hạn một lịch hoạt động trên mỗi khung giờ nhưng chưa ngăn cùng một bệnh nhân đặt các khung giờ chồng nhau. | [Yêu cầu mới — Yêu cầu mới][yc-moi], [HT-BR-07][ht02], [HT-GAP-03 và HT-GAP-05][ht08] |
+| Thông báo | **Cần xác nhận** “tất cả các bên” gồm những ai, trường hợp nào cần thông báo, nội dung, thời điểm và kênh liên hệ. Hiện trạng ghi nhận nhân viên gọi hoặc nhắn tin thủ công. | [Yêu cầu mới — Vấn đề và yêu cầu mới][yc], [Hiện trạng — Phạm vi, §4][ht01] |
+
+[yc]: ../../context/yeu-cau-chuc-nang-moi.md
+[yc-vd]: ../../context/yeu-cau-chuc-nang-moi.md#vấn-đề
+[yc-moi]: ../../context/yeu-cau-chuc-nang-moi.md#yêu-cầu-mới
+[ht01]: ../../context/boi-canh-chung/01-pham-vi-va-boi-canh.md
+[ht02]: ../../context/boi-canh-chung/02-quy-tac-nghiep-vu.md
+[ht04]: ../../context/boi-canh-chung/04-du-lieu.md#ht-ent-01--patients--hồ-sơ-bệnh-nhân
+[ht08]: ../../context/boi-canh-chung/08-khoang-trong.md
+[br09]: ../../context/boi-canh-chung/02-quy-tac-nghiep-vu.md#ht-br-09--hủy-lịch
+[const]: ../../.specify/memory/constitution.md
+[rules]: BusinessRules.md
