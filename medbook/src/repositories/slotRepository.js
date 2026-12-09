@@ -63,14 +63,20 @@ async function findDetailedById(id) {
 
 async function findForUpdate(client, slotId) {
   const result = await client.query(
-    "select id, status from slots where id = $1 for update",
+    `select id, status, doctor_id, date::text as date,
+       start_time::text as start_time, end_time::text as end_time
+     from slots where id = $1 for update`,
     [slotId],
   );
   return result.rows[0] || null;
 }
 
 async function updateStatus(client, slotId, status) {
-  await client.query("update slots set status = $2 where id = $1", [slotId, status]);
+  const result = await client.query(
+    "update slots set status = $2 where id = $1",
+    [slotId, status],
+  );
+  return result.rowCount === 1;
 }
 
 async function updateSlot({ id, startTime, endTime, status }) {

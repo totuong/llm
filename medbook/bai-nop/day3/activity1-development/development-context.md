@@ -1,5 +1,7 @@
 # Development Context — T007 Core Matching & Offer Creation
 
+> **Bản chụp trước triển khai T007.** Các ghi chú về đặc tả chưa có, file dự kiến và quyết định còn mở phản ánh thời điểm lập kế hoạch. Xem [đặc tả hiện hành](../../../doc/specs/waitlist-feature.md), [coding log](coding-log.md) và [báo cáo review](review-report.md) để đối chiếu trạng thái mới nhất.
+
 Tài liệu này chắt lọc ngữ cảnh cho **T007** trong [task-plan.md](task-plan.md): nhận tín hiệu slot khả dụng, xếp hạng ứng viên, kiểm tra lại điều kiện và tạo một offer `pending` kèm việc giữ slot. **Chưa sinh mã nguồn.** Nguồn đối chiếu hiện có: [Architecture Blueprint](../../day2/ArchitectureBlueprint.md), [Requirement Traceability](../../day2/RequirementTraceability.md), [Business Rules](../../day1/BusinessRules.md), [User Stories](../../day1/UserStories.md), [Acceptance Criteria](../../day1/AcceptanceCriteria.md), [Requirement Review](../../day1/RequirementReview.md). `doc/specs/waitlist-feature.md` **không tồn tại trong workspace hiện tại**; các mã `US-xx`, `BR-01..BR-08`, DDL/DTO/API frozen và mapping mục 6 vì vậy **Cần xác nhận**, không được suy diễn từ tài liệu Day 1/Day 2.
 
 ## 1. User Story (`US-xx`) & Acceptance Criteria trực tiếp
