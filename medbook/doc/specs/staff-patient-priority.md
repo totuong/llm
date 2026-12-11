@@ -10,14 +10,14 @@ Staff cần xem và cập nhật mức ưu tiên dùng để xếp hạng bệnh
 
 ### US-01 · Xem mức ưu tiên của bệnh nhân (P1)
 
-Là Staff, tôi muốn mở mục **Ưu tiên bệnh nhân** từ sidebar để biết mức hiện tại trước khi chỉnh sửa.
+Là Staff, tôi muốn mở trang **Quản lý bệnh nhân** từ sidebar để biết mức ưu tiên hiện tại trước khi chỉnh sửa.
 
 **Kiểm thử độc lập** Đăng nhập bằng tài khoản Staff và mở mục mới.
 
 | AC | Cho trước | Khi | Kết quả |
 | --- | --- | --- | --- |
-| AC-01 | Có bệnh nhân đã được cấp mức và bệnh nhân chưa được cấp mức | Staff mở mục **Ưu tiên bệnh nhân** | Danh sách hiển thị tên, ID và mức đã lưu của mỗi bệnh nhân. Giá trị `null` hiển thị là **Chưa cấp mức**. |
-| AC-02 | Người dùng có vai trò Patient | Mở ứng dụng hoặc gọi API danh sách | Sidebar của Patient ẩn mục quản lý. API trả `403 FORBIDDEN`. |
+| AC-01 | Có bệnh nhân đã được cấp mức và bệnh nhân chưa được cấp mức | Staff bấm **Quản lý bệnh nhân** | Trình duyệt mở `/patients`. Danh sách hiển thị tên, ID và mức đã lưu của mỗi bệnh nhân. Giá trị `null` hiển thị là **Chưa cấp mức**. |
+| AC-02 | Người dùng có vai trò Patient | Mở ứng dụng, truy cập `/patients` hoặc gọi API danh sách | Sidebar của Patient ẩn mục quản lý. Truy cập `/patients` chuyển về trang tổng quan. API trả `403 FORBIDDEN`. |
 
 ### US-02 · Cập nhật mức ưu tiên (P1)
 
@@ -42,7 +42,7 @@ Là Staff, tôi muốn cấp hoặc đổi mức của một bệnh nhân để 
 
 ## Yêu cầu chức năng
 
-- **FR-001** Staff có mục **Ưu tiên bệnh nhân** trong sidebar và có thể tải lại danh sách từ mục này.
+- **FR-001** Mục **Quản lý bệnh nhân** trong sidebar Staff dẫn tới trang riêng tại `/patients`. Staff có thể tải lại danh sách trên trang này hoặc quay về các mục của trang tổng quan qua sidebar.
 - **FR-002** Staff xem được các hồ sơ bệnh nhân, gồm cả hồ sơ chưa ghi danh Waiting List. Dữ liệu hiển thị giới hạn ở ID, tên và mức ưu tiên.
 - **FR-003** Staff có thể lưu từng bệnh nhân với một trong ba mức **1 · Thường**, **2 · Ưu tiên**, **3 · Khẩn cấp**.
 - **FR-004** API đọc và ghi bắt buộc xác thực demo và vai trò Staff. Chỉ trường mức ưu tiên được chấp nhận trong yêu cầu cập nhật.

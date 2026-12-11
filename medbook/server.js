@@ -34,6 +34,10 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy API" });
 });
 
+app.get("/patients", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "patients.html"));
+});
+
 app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });

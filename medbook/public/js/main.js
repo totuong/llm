@@ -1,11 +1,13 @@
 import { state } from "./state.js";
-import { el, roleLabel, today, toast } from "./api.js";
+import { el, today, toast } from "./api.js";
+import { renderSidebar } from "./shell.js";
 import { empty as emptyState } from "./ui.js";
 import {
   fillLoginFromQuickAccount,
   loadUsers,
   login,
   restoreSession,
+  showApp,
   showLogin,
 } from "./views/login.js";
 import {
@@ -29,75 +31,23 @@ import {
   manageOffer,
   resetStaffWaitlist,
 } from "./views/staff.js";
-import { clearPatientPriorities, loadPatientPriorities } from "./views/patientPriorities.js";
 import { bindOfferNotifications } from "./views/offerNotifications.js";
 
-/* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
-
-function syncThemeButton(theme) {
-  const dark = theme === "dark";
-  el("themeLabel").textContent = dark ? "Giao diện sáng" : "Giao diện tối";
-  el("themeToggle").setAttribute("aria-pressed", String(dark));
-}
-
-/** Mặc định là giao diện sáng; chỉ chuyển tối khi người dùng tự chọn. */
-function activeTheme() {
-  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-}
-
-function toggleTheme() {
-  const next = activeTheme() === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("medbookTheme", next);
-  syncThemeButton(next);
-}
-
-/* ─────────────────────────────  Khung ứng dụng  ───────────────────────────── */
-
-const NAV = {
-  patient: [
-    ["patientView", "Tổng quan"],
-    ["doctorList", "Tìm bác sĩ"],
-    ["myAppointments", "Lịch của tôi"],
-    ["patientWaitlist", "Danh sách chờ"],
-  ],
-  staff: [
-    ["staffView", "Tổng quan"],
-    ["staffAppointments", "Lịch hẹn"],
-    ["manageSlots", "Lịch làm việc"],
-    ["staffWaitlist", "Danh sách chờ"],
-    ["staffPatientPriorities", "Ưu tiên bệnh nhân"],
-  ],
-};
-
-function renderNav() {
-  const nav = el("nav");
-  nav.innerHTML = NAV[state.user.role]
-    .map(
-      ([target, label], index) =>
-        `<button type="button" class="${index === 0 ? "active" : ""}" data-scroll="${target}">${label}</button>`,
-    )
-    .join("");
-
-  nav.querySelectorAll("button").forEach((button) => {
-    button.addEventListener("click", () => {
-      el(button.dataset.scroll).scrollIntoView({ behavior: "smooth", block: "start" });
-      nav.querySelectorAll("button").forEach((node) => node.classList.remove("active"));
-      button.classList.add("active");
-    });
-  });
+function logout() {
+  stopOfferPolling();
+  resetStaffWaitlist();
+  el("staffWaitlistEntries").innerHTML = "";
+  state.selectedDoctorId = null;
+  showLogin();
 }
 
 function renderUserShell() {
   const patient = state.user.role === "patient";
-  el("currentName").textContent = state.user.name;
-  el("currentUser").textContent = state.user.email;
-  el("roleBadge").textContent = roleLabel(state.user.role);
   el("pageTitle").textContent = patient ? "Đặt lịch khám" : "Điều phối trong ngày";
   el("patientView").classList.toggle("hidden", !patient);
   el("staffView").classList.toggle("hidden", patient);
   el("offerNotifications").classList.toggle("hidden", !patient);
-  renderNav();
+  renderSidebar(logout);
 }
 
 async function loadAll() {
@@ -112,7 +62,16 @@ async function loadAll() {
 }
 
 async function loadAfterLogin() {
+  if (new URLSearchParams(location.search).get("next") === "/patients") {
+    if (state.user.role === "staff") {
+      location.replace("/patients");
+      return;
+    }
+    history.replaceState(null, "", "/");
+  }
+
   renderUserShell();
+  showApp();
   if (state.user.role === "patient") {
     el("slotList").innerHTML = emptyState("Chọn một bác sĩ để xem khung giờ còn trống.");
     startOfferPolling();
@@ -120,11 +79,8 @@ async function loadAfterLogin() {
   await loadSpecializations();
   await loadDoctors();
   renderSlotDoctorOptions();
-  if (state.user.role === "staff") {
-    await Promise.all([loadAll(), loadPatientPriorities()]);
-  } else {
-    await loadAll();
-  }
+  await loadAll();
+  if (location.hash) el(location.hash.slice(1))?.scrollIntoView({ block: "start" });
 }
 
 /* Mọi handler đều đi qua đây để lỗi API hiện thành toast thay vì im lặng. */
@@ -141,15 +97,6 @@ function guard(handler) {
 function bindEvents() {
   el("quickAccount").addEventListener("change", fillLoginFromQuickAccount);
   el("loginForm").addEventListener("submit", guard((event) => login(event, loadAfterLogin)));
-  el("logoutBtn").addEventListener("click", () => {
-    stopOfferPolling();
-    resetStaffWaitlist();
-    clearPatientPriorities();
-    el("staffWaitlistEntries").innerHTML = "";
-    state.selectedDoctorId = null;
-    showLogin();
-  });
-  el("themeToggle").addEventListener("click", toggleTheme);
   bindOfferNotifications();
 
   el("searchDoctorsBtn").addEventListener("click", guard(loadDoctors));
@@ -171,7 +118,6 @@ function bindEvents() {
   el("slotForm").addEventListener("submit", guard(createSlot));
   el("staffOfferForm").addEventListener("submit", guard(manageOffer));
   el("refreshStaffWaitlist").addEventListener("click", guard(loadStaffWaitlist));
-  el("refreshPatientPriorities").addEventListener("click", guard(loadPatientPriorities));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }
@@ -181,7 +127,6 @@ async function boot() {
     el("slotDate").value = today();
     el("staffDate").value = today();
     el("newSlotDate").value = today();
-    syncThemeButton(activeTheme());
 
     await loadUsers();
     bindEvents();

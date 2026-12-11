@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>MedBook — Quản lý bệnh nhân</title>
+    <script src="/js/initTheme.js"></script>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <p id="sessionStatus" class="main" role="status">Đang kiểm tra phiên đăng nhập…</p>
+
+    <div id="appShell" class="shell hidden">
+      <aside id="sidebar" class="side"></aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-title">
+            <p class="eyebrow">MedBook</p>
+            <h1 id="pageTitle">Quản lý bệnh nhân</h1>
+          </div>
+          <p id="apiStatus" class="status" role="status">Đang kết nối</p>
+        </header>
+
+        <section id="staffPatientPriorities" class="panel patients-directory" aria-labelledby="patientsTitle">
+          <header class="panel-head patients-directory-header">
+            <div>
+              <h2 id="patientsTitle">Danh sách bệnh nhân</h2>
+              <p>Cập nhật mức ưu tiên dùng để điều phối danh sách chờ.</p>
+            </div>
+            <div class="patients-directory-tools">
+              <span id="patientDirectoryCount" class="patients-directory-count hidden"></span>
+              <button id="refreshPatientPriorities" class="btn btn--quiet btn--sm" type="button">Tải lại</button>
+            </div>
+          </header>
+          <div id="patientPriorityEntries"></div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/patients.js"></script>
+  </body>
+</html>

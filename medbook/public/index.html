@@ -6,16 +6,8 @@
     <!-- Mặc định sáng; chuyển tối bằng nút trong app, không theo thiết lập máy -->
     <meta name="color-scheme" content="light" />
     <title>MedBook — Lịch khám</title>
+    <script src="/js/initTheme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
-    <script>
-      // Đặt theme trước khi vẽ để không bị chớp màu khi tải trang.
-      (function () {
-        var saved = localStorage.getItem("medbookTheme");
-        if (saved === "light" || saved === "dark") {
-          document.documentElement.setAttribute("data-theme", saved);
-        }
-      })();
-    </script>
   </head>
   <body>
     <!-- ────────────────────────────  ĐĂNG NHẬP  ──────────────────────────── -->
@@ -109,33 +101,7 @@
 
     <!-- ────────────────────────────  ỨNG DỤNG  ──────────────────────────── -->
     <div id="appShell" class="shell hidden">
-      <aside class="side">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="brand-mark-tick"></span>
-          </span>
-          <span class="brand-name">
-            <strong>MedBook</strong>
-            <span>Điều phối lịch khám</span>
-          </span>
-        </div>
-
-        <section class="who">
-          <span id="roleBadge" class="chip chip--role">Bệnh nhân</span>
-          <h2 id="currentName">Người dùng</h2>
-          <p id="currentUser" class="who-mail"></p>
-        </section>
-
-        <nav id="nav" class="nav" aria-label="Điều hướng chính"></nav>
-
-        <div class="side-foot">
-          <button id="themeToggle" class="btn btn--ghost btn--block" type="button" aria-pressed="false">
-            <span class="theme-ico" aria-hidden="true"></span>
-            <span id="themeLabel">Giao diện tối</span>
-          </button>
-          <button id="logoutBtn" class="btn btn--quiet btn--block" type="button">Đăng xuất</button>
-        </div>
-      </aside>
+      <aside id="sidebar" class="side"></aside>
 
       <main class="main">
         <header class="topbar">
@@ -331,16 +297,6 @@
             <div id="staffWaitlistEntries" class="waitlist-list"></div>
           </section>
 
-          <section id="staffPatientPriorities" class="panel" aria-labelledby="staffPatientPrioritiesTitle">
-            <header class="panel-head">
-              <div>
-                <h2 id="staffPatientPrioritiesTitle">Ưu tiên bệnh nhân</h2>
-                <p>Mức đã lưu được dùng trong các lượt xét danh sách chờ tiếp theo.</p>
-              </div>
-              <button id="refreshPatientPriorities" class="btn btn--quiet" type="button">Tải lại</button>
-            </header>
-            <div id="patientPriorityEntries" class="waitlist-list"></div>
-          </section>
         </section>
       </main>
     </div>

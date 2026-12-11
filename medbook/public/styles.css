@@ -646,7 +646,7 @@ select {
   gap: 1px;
 }
 
-.nav button {
+.nav a {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -659,12 +659,13 @@ select {
   font-size: var(--text-sm);
   font-weight: 540;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 /* Vạch chỉ mục bên trái — dày lên khi mục đang được chọn */
-.nav button::before {
+.nav a::before {
   content: "";
   width: 2px;
   height: 0.85rem;
@@ -675,17 +676,17 @@ select {
   transition: height 0.2s var(--ease), opacity 0.2s var(--ease);
 }
 
-.nav button:hover {
+.nav a:hover {
   background: var(--surface-2);
   color: var(--ink-2);
 }
 
-.nav button.active {
+.nav a.active {
   background: var(--brand-tint);
   color: var(--brand);
 }
 
-.nav button.active::before {
+.nav a.active::before {
   height: 1.35rem;
   opacity: 1;
 }
@@ -1197,7 +1198,8 @@ select {
   border-bottom: 0;
 }
 
-.doctor-mono {
+.doctor-mono,
+.patient-avatar {
   display: grid;
   place-items: center;
   width: 2.3rem;
@@ -1304,6 +1306,118 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-2);
+}
+
+/* ─────────────────────────────  DANH SÁCH BỆNH NHÂN  ───────────────────────────── */
+
+.patients-directory {
+  max-width: 75rem;
+}
+
+.patients-directory-header {
+  align-items: center;
+  padding-block: var(--gap-5);
+}
+
+.patients-directory-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  flex: none;
+}
+
+.patients-directory-count {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.patients-directory-empty {
+  padding: 0 var(--gap-5) var(--gap-5);
+}
+
+.patients-table {
+  --priority-select-width: 10rem;
+  --priority-save-width: 5.35rem;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.patients-table :is(th, td) {
+  padding: var(--gap-3) var(--gap-5);
+  border-block-start: 1px solid var(--line);
+}
+
+.patients-table thead th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.patients-table thead th:last-child {
+  width: calc(var(--priority-select-width) + var(--priority-save-width) + var(--gap-2) + 2 * var(--gap-5));
+}
+
+.patients-table tbody tr:is(:hover, :focus-within) {
+  background: var(--surface-2);
+}
+
+.patients-table tbody th {
+  font-weight: 600;
+}
+
+.patient-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+}
+
+.patient-avatar {
+  border-radius: var(--r-full);
+}
+
+.patient-identity-text {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.patient-name {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.patient-id {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.patient-priority-editor {
+  display: grid;
+  grid-template-columns: minmax(8.6rem, var(--priority-select-width)) var(--priority-save-width);
+  justify-content: end;
+  gap: var(--gap-2);
+}
+
+.patient-priority-editor select {
+  min-width: 0;
+  min-height: 2.25rem;
+  padding-block: 0.38rem;
+}
+
+.patient-priority-editor button:disabled {
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--muted);
+  cursor: default;
 }
 
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
@@ -1425,7 +1539,7 @@ select {
     width: 100%;
   }
 
-  .nav button {
+  .nav a {
     width: auto;
   }
 
@@ -1443,6 +1557,49 @@ select {
   /* Cột giờ giữ nguyên bề rộng — hẹp hơn là "08:00" xuống dòng. */
   .main {
     padding-inline: 1rem;
+  }
+
+  .patients-directory-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: var(--gap-4);
+  }
+
+  .patients-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .patients-table,
+  .patients-table tbody,
+  .patients-table tbody :is(th, td) {
+    display: block;
+  }
+
+  .patients-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--gap-3);
+    padding: var(--gap-4);
+    border-block-start: 1px solid var(--line);
+  }
+
+  .patients-table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .patient-priority-actions {
+    grid-column: 1 / -1;
+  }
+
+  .patient-priority-editor {
+    grid-template-columns: minmax(0, 1fr) var(--priority-save-width);
   }
 
   .controls {

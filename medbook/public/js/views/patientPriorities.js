@@ -1,36 +1,68 @@
 import { state } from "../state.js";
 import { api, el, escapeHtml, toast } from "../api.js";
-import { empty } from "../ui.js";
+import { empty, monogram } from "../ui.js";
 
 const priorities = [
-  [1, "Thường"],
-  [2, "Ưu tiên"],
-  [3, "Khẩn cấp"],
+  { value: 1, label: "1 · Thường", color: "chip--done" },
+  { value: 2, label: "2 · Ưu tiên", color: "chip--pending" },
+  { value: 3, label: "3 · Khẩn cấp", color: "chip--off" },
 ];
 
+function priorityStatus(value) {
+  return priorities.find((level) => level.value === value)
+    ?? { label: "Chưa cấp mức", color: "chip--busy" };
+}
+
 function priorityRow({ id, name, waitlist_priority }) {
+  const status = priorityStatus(waitlist_priority);
   return `
-    <form class="waitlist-row" data-patient-id="${escapeHtml(id)}">
-      <div>
-        <strong>${escapeHtml(name)}</strong>
-        <p class="field-note">ID ${escapeHtml(id)}</p>
-      </div>
-      <div class="waitlist-actions">
-        <select name="priority" aria-label="Mức ưu tiên của ${escapeHtml(name)}" required>
-          <option value="" disabled ${waitlist_priority === null ? "selected" : ""}>Chưa cấp mức</option>
-          ${priorities.map(([value, label]) => `
-            <option value="${value}" ${waitlist_priority === value ? "selected" : ""}>${value} · ${label}</option>
-          `).join("")}
-        </select>
-        <button class="btn btn--primary btn--sm" type="submit" disabled>Lưu</button>
-      </div>
-    </form>
+    <tr>
+      <th scope="row">
+        <div class="patient-identity">
+          <span class="patient-avatar" aria-hidden="true">${escapeHtml(monogram(name))}</span>
+          <span class="patient-identity-text">
+            <span class="patient-name">${escapeHtml(name)}</span>
+            <span class="patient-id">ID ${escapeHtml(id)}</span>
+          </span>
+        </div>
+      </th>
+      <td class="patient-priority-cell">
+        <span class="chip ${status.color}" data-priority-status>${status.label}</span>
+      </td>
+      <td class="patient-priority-actions">
+        <form class="patient-priority-editor" data-patient-id="${escapeHtml(id)}">
+          <select name="priority" aria-label="Mức ưu tiên của ${escapeHtml(name)}" required>
+            <option value="" disabled ${waitlist_priority === null ? "selected" : ""}>Chưa cấp mức</option>
+            ${priorities.map(({ value, label }) => `
+              <option value="${value}" ${waitlist_priority === value ? "selected" : ""}>${label}</option>
+            `).join("")}
+          </select>
+          <button class="btn btn--primary btn--sm" type="submit" disabled>Lưu</button>
+        </form>
+      </td>
+    </tr>
+  `;
+}
+
+function priorityTable(patients) {
+  return `
+    <table class="patients-table" aria-labelledby="patientsTitle">
+      <thead>
+        <tr>
+          <th scope="col">Bệnh nhân</th>
+          <th scope="col">Mức đã lưu</th>
+          <th scope="col">Cập nhật mức</th>
+        </tr>
+      </thead>
+      <tbody>${patients.map(priorityRow).join("")}</tbody>
+    </table>
   `;
 }
 
 function bindPriorityForm(form, user, list, refresh) {
   const select = form.elements.priority;
   const save = form.querySelector("button");
+  const badge = form.closest("tr").querySelector("[data-priority-status]");
   let saved = select.value;
   const pendingChange = () => select.value !== "" && select.value !== saved;
 
@@ -41,6 +73,7 @@ function bindPriorityForm(form, user, list, refresh) {
     const waitlist_priority = Number(select.value);
     form.setAttribute("aria-busy", "true");
     select.disabled = save.disabled = refresh.disabled = true;
+    save.textContent = "Đang lưu…";
     try {
       const patient = await api(`/api/staff/patients/${form.dataset.patientId}/priority`, {
         method: "PATCH",
@@ -48,12 +81,16 @@ function bindPriorityForm(form, user, list, refresh) {
       });
       saved = String(patient.waitlist_priority);
       select.value = saved;
+      const status = priorityStatus(patient.waitlist_priority);
+      badge.className = `chip ${status.color}`;
+      badge.textContent = status.label;
       if (state.user === user) toast(`Đã lưu mức ưu tiên của ${patient.name}`);
     } catch (error) {
       if (state.user === user) toast(error.message);
     } finally {
       form.removeAttribute("aria-busy");
       select.disabled = false;
+      save.textContent = "Lưu";
       save.disabled = !pendingChange();
       if (state.user === user) refresh.disabled = Boolean(list.querySelector("[aria-busy='true']"));
     }
@@ -70,7 +107,11 @@ export async function loadPatientPriorities() {
   try {
     const patients = await api("/api/staff/patients/priorities");
     if (state.user !== user) return;
-    list.innerHTML = patients.length ? patients.map(priorityRow).join("") : empty("Chưa có dữ liệu bệnh nhân.");
+    el("patientDirectoryCount").textContent = `${patients.length} hồ sơ`;
+    el("patientDirectoryCount").classList.remove("hidden");
+    list.innerHTML = patients.length
+      ? priorityTable(patients)
+      : `<div class="patients-directory-empty">${empty("Chưa có dữ liệu bệnh nhân.")}</div>`;
     list.querySelectorAll("form").forEach((form) => bindPriorityForm(form, user, list, refresh));
   } finally {
     if (state.user === user) {
@@ -78,11 +119,4 @@ export async function loadPatientPriorities() {
       list.inert = false;
     }
   }
-}
-
-export function clearPatientPriorities() {
-  const list = el("patientPriorityEntries");
-  list.replaceChildren();
-  list.inert = false;
-  el("refreshPatientPriorities").disabled = false;
 }

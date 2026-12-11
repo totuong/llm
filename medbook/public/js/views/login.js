@@ -1,9 +1,13 @@
 import { state } from "../state.js";
 import { api, el, escapeHtml, roleLabel, toast } from "../api.js";
 
-export function showLogin() {
+export function clearSession() {
   state.user = null;
   localStorage.removeItem("medbookUserId");
+}
+
+export function showLogin() {
+  clearSession();
   el("loginScreen").classList.remove("hidden");
   el("appShell").classList.add("hidden");
 }
@@ -56,11 +60,9 @@ export async function restoreSession() {
   state.user = { id: Number(savedId) };
   try {
     state.user = await api("/api/me");
-    showApp();
     return true;
   } catch (error) {
-    state.user = null;
-    localStorage.removeItem("medbookUserId");
+    clearSession();
     return false;
   }
 }
@@ -81,7 +83,8 @@ export async function login(event, afterLogin) {
   });
   state.user = result.user;
   localStorage.setItem("medbookUserId", String(state.user.id));
-  showApp();
   await afterLogin();
-  toast(`Xin chào ${state.user.name}`);
+  if (state.user === result.user && !el("appShell").classList.contains("hidden")) {
+    toast(`Xin chào ${result.user.name}`);
+  }
 }

@@ -69,6 +69,22 @@ test("health endpoint is ready", async () => {
   assert.equal(body.ok, true);
 });
 
+test("patient management has its own page and dashboard entry point", async () => {
+  const dashboard = await fetch(`${baseUrl}/`);
+  const dashboardHtml = await dashboard.text();
+  assert.equal(dashboard.status, 200);
+  assert.match(dashboardHtml, /src="\/js\/main\.js"/);
+  assert.doesNotMatch(dashboardHtml, /id="patientPriorityEntries"/);
+
+  const patients = await fetch(`${baseUrl}/patients`);
+  const patientsHtml = await patients.text();
+  assert.equal(patients.status, 200);
+  assert.match(patients.headers.get("content-type"), /^text\/html\b/);
+  assert.match(patientsHtml, /id="patientPriorityEntries"/);
+  assert.match(patientsHtml, /src="\/js\/patients\.js"/);
+  assert.doesNotMatch(patientsHtml, /id="manageSlots"/);
+});
+
 test("demo auth rejects requests without X-Demo-User-Id", async () => {
   const { response, body } = await request("/api/me");
   assert.equal(response.status, 401);
