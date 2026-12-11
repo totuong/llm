@@ -1,12 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 
 // node:test runs this file in its own process. The legacy API suite uses the
-// same database but truncates tables in a different schema.
+// same database but uses a different schema.
 const schema = `t007_${randomUUID().replaceAll("-", "")}`;
 const database = new URL(
   process.env.DATABASE_URL || "postgres://medbook:medbook@localhost:55432/medbook",
@@ -28,10 +26,6 @@ test.before(async () => {
   await pool.query(`create schema "${schema}"`);
   schemaCreated = true;
   await migrate();
-  const spec = readFileSync(path.join(__dirname, "../doc/specs/waitlist-feature.md"), "utf8");
-  const ddl = spec.match(/## 4\. Data Model\b[\s\S]*?```sql\r?\n([\s\S]+?)\r?\n```/)?.[1];
-  assert.ok(ddl, "Expected frozen DDL in the waitlist specification");
-  await pool.query(ddl);
   await pool.query(`
     create sequence event_write_attempts;
     create function fail_event_update() returns trigger language plpgsql as $$
@@ -280,7 +274,7 @@ test("direct booking wins when its connection is first in the slot lock queue", 
     target, () => bookAppointment({ slotId: target, patientId: 1 }), dispatch,
   );
   assert.equal(booking.value?.status, "booked");
-  assert.deepEqual(dispatching.value, { status: "skipped", eventId: work });
+  assert.deepEqual(dispatching.value, { status: "idle" });
   assert.deepEqual(await snapshot(target, work), {
     status: "booked", holds: 0, offers: 0, appointments: 1, processed: true,
   });

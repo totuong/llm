@@ -2,11 +2,26 @@ import { state, labels } from "./state.js";
 
 export const el = (id) => document.getElementById(id);
 
-/** Ngày hôm nay theo giờ máy người dùng (toISOString trả giờ UTC nên lệch ngày). */
+const clinicTimeZone = "Asia/Ho_Chi_Minh";
+
 export function today() {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: clinicTimeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
+
+export function clinicDateTime(value) {
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: clinicTimeZone, dateStyle: "short", timeStyle: "medium",
+  }).format(new Date(value));
+}
+
+export function clinicClock() {
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: clinicTimeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date());
 }
 
 export function escapeHtml(value) {
@@ -39,7 +54,12 @@ export async function api(path, options = {}) {
   if (state.user) headers["X-Demo-User-Id"] = String(state.user.id);
   const response = await fetch(path, { ...options, headers });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Có lỗi xảy ra");
+  if (!response.ok) {
+    const error = new Error(payload.error || "Có lỗi xảy ra");
+    error.status = response.status;
+    error.code = payload.code;
+    throw error;
+  }
   return payload.data;
 }
 

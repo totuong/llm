@@ -1,7 +1,7 @@
-const { pool } = require("./pool");
+const { pool, withBootstrapLock } = require("./pool");
 
-async function resetData() {
-  await pool.query(`
+async function resetData(client = pool) {
+  await client.query(`
     truncate table
       appointments,
       slots,
@@ -13,19 +13,49 @@ async function resetData() {
   `);
 }
 
-async function seed(options = {}) {
-  if (options.reset) {
-    await resetData();
-  }
+async function seed(options = {}, client) {
+  if (!client) return withBootstrapLock((lockedClient) => seed(options, lockedClient));
 
-  await pool.query(`
-    insert into patients (id, name, phone) values
-      (1, 'Nguyễn Minh An', '0901 000 001'),
-      (2, 'Trần Hà Linh', '0901 000 002'),
-      (3, 'Lê Quang Huy', '0901 000 003'),
-      (4, 'Phạm Thảo Nhi', '0901 000 004'),
-      (5, 'Đỗ Hoàng Nam', '0901 000 005')
-    on conflict (id) do update set name = excluded.name, phone = excluded.phone;
+  await client.query("begin");
+  try {
+    if (options.reset) await resetData(client);
+    const { rows: [state] } = await client.query(`
+      select exists (
+        select 1 from patients union all select 1 from users
+        union all select 1 from specializations union all select 1 from doctors
+        union all select 1 from slots union all select 1 from appointments
+      ) as populated
+    `);
+    if (state.populated) {
+      await client.query(`
+        update patients p set waitlist_priority = fixture.priority
+        from users u
+        join (values
+          (1, 'an@medbook.local', 1), (2, 'linh@medbook.local', 2),
+          (3, 'huy@medbook.local', 3), (4, 'nhi@medbook.local', 1),
+          (5, 'nam@medbook.local', 2)
+        ) as fixture(patient_id, email, priority)
+          on u.patient_id = fixture.patient_id and u.email = fixture.email
+        where p.id = u.patient_id and u.role = 'patient' and p.waitlist_priority is null
+      `);
+    } else {
+      await insertFixtures(client);
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  }
+}
+
+async function insertFixtures(client) {
+  await client.query(`
+    insert into patients (id, name, phone, waitlist_priority) values
+      (1, 'Nguyễn Minh An', '0901 000 001', 1),
+      (2, 'Trần Hà Linh', '0901 000 002', 2),
+      (3, 'Lê Quang Huy', '0901 000 003', 3),
+      (4, 'Phạm Thảo Nhi', '0901 000 004', 1),
+      (5, 'Đỗ Hoàng Nam', '0901 000 005', 2);
 
     insert into users (id, name, email, demo_password, role, patient_id) values
       (1, 'Nguyễn Minh An', 'an@medbook.local', 'demo123', 'patient', 1),
@@ -35,21 +65,14 @@ async function seed(options = {}) {
       (5, 'Phạm Thảo Nhi', 'nhi@medbook.local', 'demo123', 'patient', 4),
       (6, 'Đỗ Hoàng Nam', 'nam@medbook.local', 'demo123', 'patient', 5),
       (7, 'Trưởng ca Khánh', 'khanh.staff@medbook.local', 'demo123', 'staff', null),
-      (8, 'Lễ tân Lan', 'lan.staff@medbook.local', 'demo123', 'staff', null)
-    on conflict (id) do update set
-      name = excluded.name,
-      email = excluded.email,
-      demo_password = excluded.demo_password,
-      role = excluded.role,
-      patient_id = excluded.patient_id;
+      (8, 'Lễ tân Lan', 'lan.staff@medbook.local', 'demo123', 'staff', null);
 
     insert into specializations (id, name) values
       (1, 'Tim mạch'),
       (2, 'Da liễu'),
       (3, 'Nhi khoa'),
       (4, 'Tai mũi họng'),
-      (5, 'Cơ xương khớp')
-    on conflict (id) do update set name = excluded.name;
+      (5, 'Cơ xương khớp');
 
     insert into doctors (id, name, title, room, specialization_id) values
       (1, 'BS. Phạm Mạnh Hùng', 'Chuyên khoa Tim mạch', 'A-201', 1),
@@ -57,51 +80,29 @@ async function seed(options = {}) {
       (3, 'BS. Lê Minh Quân', 'Chuyên khoa Nhi khoa', 'C-302', 3),
       (4, 'BS. Hoàng Anh Tuấn', 'Tư vấn Tim mạch', 'A-204', 1),
       (5, 'BS. Vũ Ngọc Hà', 'Tai mũi họng', 'B-210', 4),
-      (6, 'BS. Đặng Quốc Bảo', 'Cơ xương khớp', 'C-118', 5)
-    on conflict (id) do update set
-      name = excluded.name,
-      title = excluded.title,
-      room = excluded.room,
-      specialization_id = excluded.specialization_id;
+      (6, 'BS. Đặng Quốc Bảo', 'Cơ xương khớp', 'C-118', 5);
   `);
 
-  await pool.query(`
+  await client.query(`
     insert into slots (id, doctor_id, date, start_time, end_time, status) values
-      (1, 1, current_date, '08:00', '08:30', 'available'),
-      (2, 1, current_date, '08:30', '09:00', 'booked'),
-      (3, 1, current_date + interval '1 day', '09:00', '09:30', 'available'),
-      (4, 2, current_date, '10:00', '10:30', 'available'),
-      (5, 2, current_date + interval '1 day', '10:30', '11:00', 'available'),
-      (6, 3, current_date, '14:00', '14:30', 'available'),
-      (7, 4, current_date, '15:00', '15:30', 'booked'),
-      (8, 4, current_date + interval '1 day', '15:30', '16:00', 'available'),
-      (9, 5, current_date, '09:30', '10:00', 'available'),
-      (10, 5, current_date + interval '1 day', '13:30', '14:00', 'available'),
-      (11, 6, current_date, '16:00', '16:30', 'available'),
-      (12, 6, current_date + interval '2 days', '08:00', '08:30', 'available')
-    on conflict (id) do update set
-      doctor_id = excluded.doctor_id,
-      date = excluded.date,
-      start_time = excluded.start_time,
-      end_time = excluded.end_time,
-      status = case
-        when exists (
-          select 1 from appointments a
-          where a.slot_id = slots.id and a.status in ('booked', 'confirmed')
-        ) then 'booked'
-        else excluded.status
-      end;
+      (1, 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '08:00', '08:30', 'available'),
+      (2, 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '08:30', '09:00', 'booked'),
+      (3, 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date + interval '1 day', '09:00', '09:30', 'available'),
+      (4, 2, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '10:00', '10:30', 'available'),
+      (5, 2, (now() at time zone 'Asia/Ho_Chi_Minh')::date + interval '1 day', '10:30', '11:00', 'available'),
+      (6, 3, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '14:00', '14:30', 'available'),
+      (7, 4, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '15:00', '15:30', 'booked'),
+      (8, 4, (now() at time zone 'Asia/Ho_Chi_Minh')::date + interval '1 day', '15:30', '16:00', 'available'),
+      (9, 5, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '09:30', '10:00', 'available'),
+      (10, 5, (now() at time zone 'Asia/Ho_Chi_Minh')::date + interval '1 day', '13:30', '14:00', 'available'),
+      (11, 6, (now() at time zone 'Asia/Ho_Chi_Minh')::date, '16:00', '16:30', 'available'),
+      (12, 6, (now() at time zone 'Asia/Ho_Chi_Minh')::date + interval '2 days', '08:00', '08:30', 'available');
   `);
 
-  await pool.query(`
+  await client.query(`
     insert into appointments (id, patient_id, slot_id, status, type) values
       (1, 1, 2, 'booked', 'in_person'),
-      (2, 2, 7, 'confirmed', 'online')
-    on conflict (id) do update set
-      patient_id = excluded.patient_id,
-      slot_id = excluded.slot_id,
-      status = excluded.status,
-      type = excluded.type;
+      (2, 2, 7, 'confirmed', 'online');
 
     select setval('patients_id_seq', coalesce((select max(id) from patients), 1));
     select setval('users_id_seq', coalesce((select max(id) from users), 1));

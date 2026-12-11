@@ -4,7 +4,8 @@ const slotRepository = require("../repositories/slotRepository");
 const slotService = require("../services/slotService");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
-const { toInt } = require("../utils/validate");
+const { toInt, positiveId, validDate } = require("../utils/validate");
+const { httpError } = require("../errors");
 
 const router = express.Router();
 
@@ -31,8 +32,13 @@ router.get("/doctors", demoAuth, async (req, res, next) => {
 
 router.get("/doctors/:id/slots", demoAuth, async (req, res, next) => {
   try {
+    const id = positiveId(req.params.id, true);
+    const { date } = req.query;
+    if (!id || (date !== undefined && !validDate(date))) {
+      throw httpError(400, "ID bác sĩ hoặc ngày khám không hợp lệ");
+    }
     res.json({
-      data: await slotRepository.listAvailableByDoctor(toInt(req.params.id), req.query.date),
+      data: await slotRepository.listAvailableByDoctor(id, date),
     });
   } catch (error) {
     next(error);
@@ -65,7 +71,8 @@ router.post("/slots", demoAuth, requireRole("staff"), async (req, res, next) => 
 
 router.put("/slots/:id", demoAuth, requireRole("staff"), async (req, res, next) => {
   try {
-    res.json({ data: await slotService.updateSlot({ id: req.params.id, ...req.body }) });
+    if (Object.hasOwn(req.body, "id")) throw httpError(400, "Chỉ định ID khung giờ trên đường dẫn");
+    res.json({ data: await slotService.updateSlot({ ...req.body, id: req.params.id }) });
   } catch (error) {
     next(error);
   }

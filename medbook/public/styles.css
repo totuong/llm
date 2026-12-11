@@ -1144,6 +1144,41 @@ select {
   gap: var(--gap-2);
 }
 
+.waitlist-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: var(--gap-3);
+}
+
+.waitlist-list {
+  padding: var(--gap-3) var(--gap-5);
+}
+
+.waitlist-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+  padding-block: var(--gap-3);
+}
+
+.waitlist-row + .waitlist-row {
+  border-top: 1px solid var(--line);
+}
+
+.waitlist-offer {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+
+.waitlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
 
 .empty {
@@ -1296,7 +1331,8 @@ select {
     gap: var(--gap-5);
   }
 
-  .newslot-times {
+  .newslot-times,
+  .waitlist-fields {
     grid-template-columns: 1fr;
   }
 

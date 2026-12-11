@@ -1,4 +1,4 @@
-import { escapeHtml, toast, today } from "./api.js";
+import { clinicClock, escapeHtml, toast, today } from "./api.js";
 
 /* ═══════════════════════════════════════════════════════════════════
    Time rail — thành phần hiển thị chủ đạo của MedBook.
@@ -40,12 +40,6 @@ export function dayLabel(iso) {
   if (iso === shiftDays(today(), 1)) return `Ngày mai · ${short}`;
   if (iso === shiftDays(today(), -1)) return `Hôm qua · ${short}`;
   return `${short}/${y}`;
-}
-
-function currentTime() {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
 export function empty(text) {
@@ -120,7 +114,7 @@ export function renderRail(node, items, { row, emptyText }) {
       const rows = list.map((item) => rowHtml(item, row(item)));
 
       if (isToday(date)) {
-        const now = currentTime();
+        const now = clinicClock();
         const next = list.findIndex((item) => item.startTime > now);
         const marker = `<li class="rail-now"><span>Bây giờ ${now}</span></li>`;
         rows.splice(next === -1 ? rows.length : next, 0, marker);

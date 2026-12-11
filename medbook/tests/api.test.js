@@ -1,9 +1,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+
+const schema = `medbook_api_${randomUUID().replaceAll("-", "")}`;
+const database = new URL(
+  process.env.DATABASE_URL || "postgres://medbook:medbook@localhost:55432/medbook",
+);
+const options = database.searchParams.get("options") ?? process.env.PGOPTIONS ?? "";
+database.searchParams.set("options", `${options} -c search_path=${schema}`.trim());
+process.env.DATABASE_URL = database.toString();
+
 const { app, migrateAndSeed, pool } = require("../server");
+const { startOfferScheduler, sweepOffers } = require("../src/services/offerScheduler");
+const { setTimeout: delay } = require("node:timers/promises");
 
 let server;
 let baseUrl;
+let schemaCreated = false;
 
 function headers(userId) {
   return {
@@ -25,6 +38,8 @@ async function request(path, options = {}) {
 }
 
 test.before(async () => {
+  await pool.query(`create schema "${schema}"`);
+  schemaCreated = true;
   await migrateAndSeed({ reset: true });
   server = app.listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
@@ -41,7 +56,11 @@ test.after(async () => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
   }
-  await pool.end();
+  try {
+    if (schemaCreated) await pool.query(`drop schema "${schema}" cascade`);
+  } finally {
+    await pool.end();
+  }
 });
 
 test("health endpoint is ready", async () => {
@@ -197,4 +216,264 @@ test("staff can update slot status", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.data.id, 3);
   assert.equal(body.data.status, "booked");
+});
+
+function call(user, path, method = "GET", payload) {
+  return request(`/api${path}`, {
+    method,
+    headers: headers(user),
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+}
+
+async function createFutureSlot(doctorId = 1, startTime = "10:00", endTime = "10:30") {
+  const result = await call(2, "/slots", "POST", { doctorId, date: "2099-01-20", startTime, endTime });
+  assert.equal(result.response.status, 201);
+  return result.body.data.id;
+}
+
+async function reopen(slotId) {
+  for (const status of ["booked", "available"]) {
+    const result = await call(2, `/slots/${slotId}`, "PUT", { status });
+    assert.equal(result.response.status, 200);
+  }
+}
+
+async function join(user, doctorId = null) {
+  const result = await call(user, "/waiting-list", "POST", { specialization_id: 1, doctor_id: doctorId });
+  assert.equal(result.response.status, 201);
+  return result.body.data;
+}
+
+async function pending(user) {
+  const result = await call(user, "/offers/pending");
+  assert.equal(result.response.status, 200);
+  return result.body.data;
+}
+
+function respond(user, id, decision = "Accepted") {
+  return call(user, `/offers/${id}/respond`, "POST", { decision });
+}
+
+test("validates enrollment, role, ownership and lists the requested entry scope", async () => {
+  const anonymous = await request("/api/waiting-list");
+  assert.equal(anonymous.body.code, "UNAUTHENTICATED");
+  assert.equal((await call("1x", "/waiting-list")).response.status, 401);
+  assert.equal((await call(2, "/waiting-list", "POST", {})).body.code, "FORBIDDEN");
+  assert.equal((await call(1, "/staff/waiting-list")).body.code, "FORBIDDEN");
+  for (const [payload, code] of [
+    [{ specialization_id: "1" }, "INVALID_INPUT"],
+    [{ specialization_id: 1, patient_id: 2 }, "INVALID_INPUT"],
+    [{ specialization_id: 100 }, "SPECIALIZATION_NOT_FOUND"],
+    [{ specialization_id: 1, doctor_id: 100 }, "DOCTOR_NOT_FOUND"],
+    [{ specialization_id: 1, doctor_id: 2 }, "DOCTOR_SPECIALIZATION_MISMATCH"],
+  ]) {
+    assert.equal((await call(1, "/waiting-list", "POST", payload)).body.code, code);
+  }
+  const malformed = await request("/api/waiting-list", { method: "POST", headers: headers(1), body: "{" });
+  assert.equal(malformed.body.code, "INVALID_INPUT");
+  await pool.query("update patients set waitlist_priority = null where id = 5");
+  assert.equal((await call(6, "/waiting-list", "POST", { specialization_id: 1 })).body.code, "PRIORITY_UNSET");
+
+  const entry = await join(1);
+  assert.equal((await call(1, "/waiting-list", "POST", { specialization_id: 1 })).body.code, "ENTRY_EXISTS");
+  assert.equal((await call(3, `/waiting-list/${entry.id}`, "DELETE")).body.code, "ENTRY_NOT_OWNED");
+  assert.deepEqual((await call(3, "/waiting-list")).body.data, []);
+  const { body: staff } = await call(2, "/staff/waiting-list");
+  assert.deepEqual(staff.data.map(({ id, patient_id }) => ({ id, patient_id })), [{ id: entry.id, patient_id: 1 }]);
+  assert.equal(staff.data[0].waitlist_priority, undefined);
+  assert.equal(staff.data[0].patientPhone, undefined);
+  const cancelled = await call(1, `/waiting-list/${entry.id}`, "DELETE");
+  assert.equal(cancelled.body.data.status, "cancelled");
+  assert.equal((await call(1, "/waiting-list")).body.data[0].status, "cancelled");
+  assert.deepEqual((await call(2, "/staff/waiting-list")).body.data, []);
+  assert.notEqual((await join(1)).id, entry.id);
+});
+
+test("cancelling an appointment creates a hold and accepting creates exactly one new appointment", async () => {
+  const slotId = await createFutureSlot();
+  const entry = await join(3);
+  await sweepOffers();
+  assert.equal(await pending(3), null, "Creating a slot or joining the list must not dispatch");
+  const booked = await call(1, "/appointments", "POST", { slotId });
+  assert.equal(booked.response.status, 201);
+  await call(1, `/appointments/${booked.body.data.id}/cancel`, "POST");
+  await sweepOffers();
+  const offer = await pending(3);
+  assert.equal(offer.waiting_list_entry_id, entry.id);
+  assert.equal(offer.slot.id, slotId);
+  assert.equal(Date.parse(offer.expires_at) - Date.parse(offer.created_at), 900000);
+  assert.equal(await pending(1), null);
+  assert.equal((await respond(1, offer.id)).body.code, "OFFER_NOT_OWNED");
+  assert.equal((await respond(3, offer.id, "accepted")).body.code, "INVALID_INPUT");
+  assert.equal((await call(1, "/appointments", "POST", { slotId })).response.status, 409);
+  assert.equal((await call(2, `/slots/${slotId}`, "PUT", { status: "available" })).response.status, 409);
+  for (const path of ["/slots/available", "/doctors/1/slots?date=2099-01-20"]) {
+    assert.ok((await call(1, path)).body.data.every((slot) => slot.id !== slotId));
+  }
+  const results = await Promise.all([respond(3, offer.id), respond(3, offer.id)]);
+  assert.deepEqual(results.map((item) => item.response.status).sort(), [200, 409]);
+  const accepted = results.find((item) => item.response.status === 200).body.data;
+  assert.equal(accepted.offer.status, "Accepted");
+  assert.deepEqual(accepted.appointment, {
+    id: accepted.appointment.id, slot_id: slotId, patient_id: 2, status: "booked", type: "in_person",
+  });
+  assert.equal((await call(3, "/waiting-list")).body.data[0].status, "fulfilled");
+  const confirmed = await call(2, `/appointments/${accepted.appointment.id}/confirm`, "POST");
+  assert.equal(confirmed.body.data.status, "confirmed");
+});
+
+test("decline, expiry and withdrawal advance the same hold without inviting a patient twice", async () => {
+  const slotId = await createFutureSlot();
+  const highest = await join(4);
+  await join(4, 1);
+  await join(3);
+  const last = await join(1);
+  await reopen(slotId);
+  await sweepOffers();
+  const first = await pending(4);
+  assert.notEqual(first.waiting_list_entry_id, highest.id);
+  const decline = await respond(4, first.id, "Declined");
+  assert.equal(decline.body.data.appointment, null);
+  assert.equal((await call(1, "/appointments", "POST", { slotId })).response.status, 409);
+  assert.equal((await call(2, `/staff/slots/${slotId}/assign`, "POST", {
+    patient_id: 1, reason: "Between offers",
+  })).body.code, "SLOT_UNAVAILABLE");
+  await sweepOffers();
+  const second = await pending(3);
+  assert.equal(second.slot_id, slotId);
+  assert.equal(Date.parse(second.expires_at) - Date.parse(second.created_at), 900000);
+  await pool.query(
+    `update slot_offers set created_at = now() - interval '15 minutes', expires_at = now() where id = $1`,
+    [second.id],
+  );
+  assert.equal(await pending(3), null);
+  assert.equal((await respond(3, second.id)).body.code, "OFFER_EXPIRED");
+  const stop = startOfferScheduler();
+  try {
+    let third = null;
+    for (let attempt = 0; attempt < 30 && !third; attempt += 1) {
+      third = await pending(1);
+      if (!third) await delay(50);
+    }
+    assert.equal(third?.waiting_list_entry_id, last.id);
+    assert.equal((await call(1, `/waiting-list/${last.id}`, "DELETE")).body.data.status, "cancelled");
+    assert.equal(await pending(1), null);
+  } finally {
+    await stop();
+  }
+  await sweepOffers();
+  const { rows } = await pool.query("select status from slot_offers where slot_id = $1 order by id", [slotId]);
+  assert.deepEqual(rows.map(({ status }) => status), ["Declined", "Expired", "Declined"]);
+  assert.ok((await call(1, "/slots/available")).body.data.some((slot) => slot.id === slotId));
+});
+
+test("staff can revoke or overwrite an offer with an audit record and can assign a free slot", async () => {
+  const slotId = await createFutureSlot();
+  const freeSlot = await createFutureSlot(4, "11:00", "11:30");
+  const entry = await join(3);
+  await reopen(slotId);
+  await sweepOffers();
+  const first = await pending(3);
+  const staffOffer = await call(2, `/staff/slots/${slotId}/offer`);
+  assert.deepEqual(staffOffer.body.data, {
+    id: first.id, slot_id: slotId, status: "pending", expires_at: first.expires_at,
+  });
+  assert.equal((await call(2, `/staff/offers/${first.id}/revoke`, "POST", { reason: " " })).response.status, 400);
+  const revoked = await call(2, `/staff/offers/${first.id}/revoke`, "POST", { reason: " Điều phối lại " });
+  assert.equal(revoked.body.data.offer.status, "Revoked");
+  await sweepOffers();
+  assert.equal(await pending(3), null);
+  await reopen(slotId);
+  await sweepOffers();
+  const second = await pending(3);
+  const assign = (target, offerId) => call(2, `/staff/slots/${target}/assign`, "POST", {
+    patient_id: 3, reason: "Gán lịch", offer_id: offerId,
+  });
+  assert.equal((await assign(slotId, first.id)).body.code, "STALE_OFFER");
+  assert.equal(await pending(3).then((offer) => offer.id), second.id);
+  const assigned = await assign(slotId, second.id);
+  assert.equal(assigned.response.status, 201);
+  assert.equal(assigned.body.data.revoked_offer_id, second.id);
+  assert.equal(await pending(3), null);
+  const freeAssignment = await assign(freeSlot);
+  assert.equal(freeAssignment.response.status, 201);
+  assert.equal(freeAssignment.body.data.revoked_offer_id, null);
+  assert.equal((await call(3, "/waiting-list")).body.data.find((row) => row.id === entry.id).status, "active");
+  const { rows } = await pool.query(`select staff_user_id, action, reason, offer_id, patient_id
+    from waitlist_staff_interventions order by id`);
+  assert.deepEqual(rows, [
+    { staff_user_id: 2, action: "revoke", reason: "Điều phối lại", offer_id: first.id, patient_id: 2 },
+    { staff_user_id: 2, action: "assign", reason: "Gán lịch", offer_id: second.id, patient_id: 3 },
+    { staff_user_id: 2, action: "assign", reason: "Gán lịch", offer_id: null, patient_id: 3 },
+  ]);
+});
+
+test("offer acceptance conflicts with a later legacy booking and future writes protect assigned appointments", async () => {
+  const target = await createFutureSlot();
+  const overlap = await createFutureSlot(4, "10:15", "10:45");
+  const adjacent = await createFutureSlot(4, "10:45", "11:15");
+  await join(4);
+  await join(3);
+  await reopen(target);
+  await sweepOffers();
+  const first = await pending(4);
+  assert.equal((await call(4, "/appointments", "POST", { slotId: overlap })).response.status, 201);
+  assert.equal((await respond(4, first.id)).body.code, "SCHEDULE_CONFLICT");
+  await sweepOffers();
+  const next = await pending(3);
+  assert.equal(next.slot_id, target);
+  const accepted = await respond(3, next.id);
+  assert.equal(accepted.response.status, 200);
+  assert.equal((await call(3, "/appointments", "POST", { slotId: adjacent })).response.status, 201);
+  assert.equal((await call(2, `/slots/${adjacent}`, "PUT", { startTime: "10:15" })).response.status, 409);
+  assert.equal((await call(2, `/slots/${target}`, "PUT", { endTime: "10:46" })).response.status, 409);
+  const anotherOverlap = await createFutureSlot(4, "10:29", "10:31");
+  assert.equal((await call(3, "/appointments", "POST", { slotId: anotherOverlap })).response.status, 409);
+  assert.equal((await call(2, `/staff/slots/${anotherOverlap}/assign`, "POST", {
+    patient_id: 2, reason: "Overlap",
+  })).body.code, "SCHEDULE_CONFLICT");
+});
+
+test("bootstrapping an existing database retains cancelled appointments, edited slots and live holds", async () => {
+  const first = await createFutureSlot();
+  await join(3);
+  await reopen(first);
+  await sweepOffers();
+  const offer = await pending(3);
+  await call(1, "/appointments/1/cancel", "POST");
+  await call(2, "/slots/3", "PUT", { startTime: "09:05" });
+  await Promise.all([migrateAndSeed(), migrateAndSeed()]);
+  assert.deepEqual(await pending(3), offer);
+  const { rows: [row] } = await pool.query(
+    `select (select status from appointments where id = 1) as status,
+      (select start_time::text from slots where id = 3) as starts`,
+  );
+  assert.deepEqual(row, { status: "cancelled", starts: "09:05:00" });
+});
+
+test("concurrent acceptance and staff reassignment commit exactly one appointment", async () => {
+  const slotId = await createFutureSlot();
+  await join(3);
+  await reopen(slotId);
+  await sweepOffers();
+  const offer = await pending(3);
+  const [response, assignment] = await Promise.all([
+    respond(3, offer.id),
+    call(2, `/staff/slots/${slotId}/assign`, "POST", { patient_id: 3, offer_id: offer.id, reason: "Override" }),
+  ]);
+  const { rows: [state] } = await pool.query(`select
+    (select count(*)::int from appointments where slot_id = $1 and status = 'booked') as booked,
+    (select status from slot_offers where id = $2) as offer,
+    (select count(*)::int from waitlist_staff_interventions where offer_id = $2) as audits,
+    (select count(*)::int from slot_dispatch_holds where slot_id = $1 and ended_at is null) as holds`,
+  [slotId, offer.id]);
+  if (response.response.status === 200) {
+    assert.equal(assignment.body.code, "STALE_OFFER");
+    assert.deepEqual(state, { booked: 1, offer: "Accepted", audits: 0, holds: 0 });
+  } else {
+    assert.equal(assignment.response.status, 201);
+    assert.equal(response.body.code, "OFFER_NOT_PENDING");
+    assert.deepEqual(state, { booked: 1, offer: "Revoked", audits: 1, holds: 0 });
+  }
 });

@@ -1,7 +1,9 @@
+const { httpError } = require("../errors");
+
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ error: "Không đủ quyền" });
+      return next(httpError(403, "Không đủ quyền", "FORBIDDEN"));
     }
     next();
   };

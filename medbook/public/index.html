@@ -154,6 +154,8 @@
             <div><dt>Khung giờ trống</dt><dd id="patientSlotMetric">0</dd></div>
           </dl>
 
+          <section id="patientOffer" class="panel waitlist-offer hidden" aria-label="Đề xuất lịch khám" aria-live="polite"></section>
+
           <div class="cols">
             <section class="panel">
               <header class="panel-head">
@@ -187,6 +189,29 @@
               <div id="slotList" class="rail-wrap"></div>
             </section>
           </div>
+
+          <section id="patientWaitlist" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Danh sách chờ</h2>
+                <p>Khi có khung giờ phù hợp, bạn có 15 phút để phản hồi đề xuất tại đây.</p>
+              </div>
+            </header>
+            <form id="waitlistForm" class="newslot">
+              <div class="waitlist-fields">
+                <label class="field">
+                  <span class="field-label">Chuyên khoa</span>
+                  <select id="waitlistSpecialization" required></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Bác sĩ</span>
+                  <select id="waitlistDoctor"><option value="">Bất kỳ bác sĩ nào</option></select>
+                </label>
+                <button id="joinWaitlist" type="submit" class="btn btn--primary">Đăng ký chờ</button>
+              </div>
+            </form>
+            <div id="myWaitlist" class="waitlist-list"></div>
+          </section>
 
           <section class="panel">
             <header class="panel-head">
@@ -255,8 +280,37 @@
               </form>
 
               <div id="manageSlots" class="rail-wrap"></div>
+              <form id="staffOfferForm" class="newslot hidden">
+                <div>
+                  <h3 id="staffOfferTitle">Điều phối khung giờ</h3>
+                  <p id="staffOfferStatus" class="field-note" role="status"></p>
+                </div>
+                <label class="field">
+                  <span class="field-label">ID bệnh nhân nhận lịch</span>
+                  <input id="assignedPatient" inputmode="numeric" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Lý do</span>
+                  <input id="interventionReason" required />
+                </label>
+                <div class="waitlist-actions">
+                  <button id="assignSlot" class="btn btn--primary" type="submit" value="assign">Gán lịch</button>
+                  <button id="revokeOffer" class="btn btn--danger" type="submit" value="revoke">Thu hồi đề xuất</button>
+                </div>
+              </form>
             </section>
           </div>
+
+          <section id="staffWaitlist" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Danh sách chờ</h2>
+                <p>Xem bệnh nhân đang chờ và chọn Điều phối ở lịch làm việc để xử lý khung giờ.</p>
+              </div>
+              <button id="refreshStaffWaitlist" class="btn btn--quiet" type="button">Tải lại</button>
+            </header>
+            <div id="staffWaitlistEntries" class="waitlist-list"></div>
+          </section>
         </section>
       </main>
     </div>

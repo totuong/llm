@@ -1,5 +1,5 @@
 const userRepository = require("../repositories/userRepository");
-const { toInt } = require("../utils/validate");
+const { positiveId } = require("../utils/validate");
 const { httpError } = require("../errors");
 
 function stripPrivateUserFields(user) {
@@ -32,7 +32,7 @@ async function authenticateByHeader(userIdHeader) {
   if (!userIdHeader) {
     throw httpError(401, "Thiếu tài khoản demo");
   }
-  const id = toInt(userIdHeader);
+  const id = positiveId(userIdHeader, true);
   if (!id) {
     throw httpError(401, "Tài khoản demo không hợp lệ");
   }

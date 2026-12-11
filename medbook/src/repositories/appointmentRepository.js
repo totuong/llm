@@ -1,4 +1,4 @@
-const { query } = require("../db/pool");
+const { pool, query } = require("../db/pool");
 
 function appointmentSelect(where = "") {
   return `
@@ -28,8 +28,8 @@ function appointmentSelect(where = "") {
   `;
 }
 
-async function findDetailedById(id) {
-  const rows = await query(appointmentSelect("where a.id = $1"), [id]);
+async function findDetailedById(id, client = pool) {
+  const { rows } = await client.query(appointmentSelect("where a.id = $1"), [id]);
   return rows[0] || null;
 }
 
@@ -52,15 +52,16 @@ async function create(client, { patientId, slotId, type }) {
   const result = await client.query(
     `insert into appointments (patient_id, slot_id, status, type)
      values ($1, $2, 'booked', $3)
-     returning id`,
+     on conflict (slot_id) where status in ('booked', 'confirmed') do nothing
+     returning id, patient_id, slot_id, status, type`,
     [patientId, slotId, type],
   );
   return result.rows[0];
 }
 
-async function findForUpdate(client, id) {
+async function findById(client, id, lock = false) {
   const result = await client.query(
-    "select id, patient_id, slot_id, status from appointments where id = $1 for update",
+    `select id, patient_id, slot_id, status from appointments where id = $1${lock ? " for update" : ""}`,
     [id],
   );
   return result.rows[0] || null;
@@ -70,21 +71,32 @@ async function updateStatus(client, id, status) {
   await client.query("update appointments set status = $2 where id = $1", [id, status]);
 }
 
-async function countActiveBySlot(slotId) {
-  const rows = await query(
-    `select count(*)::int as count from appointments
+async function findActiveBySlot(client, slotId) {
+  const { rows } = await client.query(
+    `select id, patient_id from appointments
      where slot_id = $1 and status in ('booked', 'confirmed')`,
     [slotId],
   );
-  return rows[0].count;
+  return rows[0] || null;
 }
 
-async function confirmBooked(id) {
-  const rows = await query(
-    "update appointments set status = 'confirmed' where id = $1 and status = 'booked' returning id",
-    [id],
+function waitlistOrigin(appointmentId) {
+  return `(exists (select 1 from slot_offers where appointment_id = ${appointmentId})
+    or exists (select 1 from waitlist_staff_interventions
+      where action = 'assign' and appointment_id = ${appointmentId}))`;
+}
+
+async function hasScheduleConflict(client, patientId, slot, { legacy = false, appointmentId = null } = {}) {
+  const { rows: [result] } = await client.query(
+    `select exists (
+      select 1 from appointments a join slots s on s.id = a.slot_id
+      where a.patient_id = $1 and a.slot_id <> $2 and a.status in ('booked', 'confirmed')
+        and s.date = $3 and s.start_time < $5 and $4 < s.end_time
+        and (not $6::boolean or ${waitlistOrigin("a.id")} or ${waitlistOrigin("$7")})
+    ) as conflict`,
+    [patientId, slot.id, slot.date, slot.start_time, slot.end_time, legacy, appointmentId],
   );
-  return rows[0] || null;
+  return result.conflict;
 }
 
 module.exports = {
@@ -93,8 +105,8 @@ module.exports = {
   listByPatient,
   listForStaff,
   create,
-  findForUpdate,
+  findById,
   updateStatus,
-  countActiveBySlot,
-  confirmBooked,
+  findActiveBySlot,
+  hasScheduleConflict,
 };

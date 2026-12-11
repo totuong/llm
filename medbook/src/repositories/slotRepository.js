@@ -1,4 +1,8 @@
-const { query } = require("../db/pool");
+const { pool, query } = require("../db/pool");
+
+const availableFilter = `s.status = 'available' and s.date >= (now() at time zone 'Asia/Ho_Chi_Minh')::date
+  and not exists (select 1 from slot_dispatch_holds h where h.slot_id = s.id and h.ended_at is null)
+  and not exists (select 1 from slot_offers o where o.slot_id = s.id and o.status = 'pending')`;
 
 function slotSelect(where = "") {
   return `
@@ -23,12 +27,12 @@ function slotSelect(where = "") {
 }
 
 async function listAvailable() {
-  return query(slotSelect("where s.status = 'available' and s.date >= current_date"));
+  return query(slotSelect(`where ${availableFilter}`));
 }
 
 async function listAllUpcoming({ date } = {}) {
   const params = [];
-  let where = "where s.date >= current_date";
+  let where = "where s.date >= (now() at time zone 'Asia/Ho_Chi_Minh')::date";
   if (date) {
     params.push(date);
     where += ` and s.date = $${params.length}`;
@@ -38,7 +42,7 @@ async function listAllUpcoming({ date } = {}) {
 
 async function listAvailableByDoctor(doctorId, date) {
   const params = [doctorId];
-  let where = "where s.doctor_id = $1 and s.status = 'available' and s.date >= current_date";
+  let where = `where s.doctor_id = $1 and ${availableFilter}`;
   if (date) {
     params.push(date);
     where += ` and s.date = $${params.length}`;
@@ -56,8 +60,8 @@ async function createSlot({ doctorId, date, startTime, endTime, status = "availa
   return findDetailedById(rows[0].id);
 }
 
-async function findDetailedById(id) {
-  const rows = await query(slotSelect("where s.id = $1"), [id]);
+async function findDetailedById(id, client = pool) {
+  const { rows } = await client.query(slotSelect("where s.id = $1"), [id]);
   return rows[0] || null;
 }
 
@@ -79,18 +83,26 @@ async function updateStatus(client, slotId, status) {
   return result.rowCount === 1;
 }
 
-async function updateSlot({ id, startTime, endTime, status }) {
-  const rows = await query(
+async function canAssign(client, slotId) {
+  const { rows: [slot] } = await client.query(
+    `select start_time < end_time
+      and ((date + start_time) at time zone 'Asia/Ho_Chi_Minh') > clock_timestamp() as assignable
+     from slots where id = $1`, [slotId],
+  );
+  return slot.assignable;
+}
+
+async function updateSlot(client, { id, startTime, endTime, status }) {
+  const { rowCount } = await client.query(
     `update slots
      set
        start_time = coalesce($2, start_time),
        end_time = coalesce($3, end_time),
        status = coalesce($4, status)
-     where id = $1
-     returning id`,
+     where id = $1`,
     [id, startTime || null, endTime || null, status || null],
   );
-  return rows[0] ? findDetailedById(rows[0].id) : null;
+  return rowCount === 1;
 }
 
 module.exports = {
@@ -102,5 +114,6 @@ module.exports = {
   findDetailedById,
   findForUpdate,
   updateStatus,
+  canAssign,
   updateSlot,
 };
