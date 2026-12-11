@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>MedBook · Chức năng Waiting List</title>
+  <style>
+    :root {
+      --canvas: #dce7e2;
+      --paper: #f7f5ed;
+      --surface: #fffdf7;
+      --ink: #15332d;
+      --muted: #49655d;
+      --green: #176756;
+      --forest: #102f29;
+      --lime: #e1ed9e;
+      --line: #c8d6cd;
+      --soft: #e6efe8;
+      --ochre: #805321;
+      --warm: #f6e8d3;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { display: grid; min-height: 100svh; margin: 0; padding: 1rem; place-items: center; }
+    h1, h2, h3, p, ul, ol, figure { margin: 0; }
+    button { font: inherit; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+    .presenter { width: min(100%, 83rem, calc((100svh - 5.5rem) * 1.7778)); }
+    .deck { container-type: inline-size; }
+
+    .slide {
+      display: grid;
+      align-content: center;
+      gap: clamp(1.25rem, 2.65cqw, 2.7rem);
+      min-width: 0;
+      aspect-ratio: 16 / 9;
+      padding: clamp(1.5rem, 4.9cqw, 4.75rem);
+      border: 1px solid #d3ded5;
+      border-radius: 1.25rem;
+      background: var(--paper);
+      box-shadow: 0 18px 55px rgb(16 47 41 / 12%);
+      font-size: clamp(0.95rem, 1.55cqw, 1.25rem);
+      line-height: 1.45;
+    }
+
+    .slide > header { display: grid; gap: 0.45rem; }
+    .slide h1, .slide h2 {
+      font-family: Cambria, Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      letter-spacing: -0.035em;
+      line-height: 1.02;
+      text-wrap: balance;
+    }
+    .slide h1 { font-size: clamp(3rem, 7.6cqw, 6.4rem); }
+    .slide h2 { font-size: clamp(2rem, 4.9cqw, 4.15rem); }
+    .slide h3 { font-size: clamp(1.05rem, 2cqw, 1.65rem); line-height: 1.18; }
+    .lede { max-width: 56ch; color: var(--muted); }
+    .small { font-size: 0.88em; }
+    .label {
+      color: var(--green);
+      font-size: 0.78em;
+      font-weight: 750;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .cover {
+      color: var(--surface);
+      background: radial-gradient(ellipse at 96% 14%, #245b4d, transparent 54%), var(--forest);
+      border-color: var(--forest);
+      grid-template-columns: 1.35fr 0.85fr;
+      align-items: center;
+    }
+    .cover .brand { color: var(--lime); }
+    .cover h1 { margin-block: 0.38em 0.3em; }
+    .cover .lede { color: #c5ded4; }
+    .cover-preview {
+      display: grid;
+      gap: 1.05rem;
+      padding: clamp(1.1rem, 2.85cqw, 2.8rem);
+      border: 1px solid #448473;
+      border-radius: 1rem;
+      background: #1a453b;
+    }
+    .cover-preview .label { color: #c1ddd3; }
+    .cover-preview .time {
+      color: var(--lime);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.5rem, 5.55cqw, 5.1rem);
+      line-height: 1;
+      letter-spacing: -0.07em;
+      white-space: nowrap;
+    }
+    .cover-preview figcaption { color: #e1f1e9; }
+    .cover-preview .timeline { display: grid; gap: 0.55rem; padding-left: 0.85rem; border-left: 2px solid #78b3a0; }
+
+    .columns, .three, .notification-layout { display: grid; gap: clamp(0.75rem, 1.55cqw, 1.5rem); }
+    .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .notification-layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
+
+    .card, .step {
+      display: grid;
+      align-content: start;
+      gap: 0.65rem;
+      padding: clamp(0.9rem, 2cqw, 1.8rem);
+      border: 1px solid var(--line);
+      border-radius: 0.85rem;
+      background: var(--surface);
+    }
+    .card.green { background: var(--soft); border-color: #b9d0c3; }
+    .card.warm { background: var(--warm); border-color: #dec7a6; }
+    .card.warm .label { color: var(--ochre); }
+    .card p, .step p { color: var(--muted); }
+    .card ul, .card ol { display: grid; gap: 0.42rem; padding-inline-start: 1.15em; }
+    .card li::marker { color: var(--green); }
+    .rank { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .rank span, .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.18em 0.58em;
+      border-radius: 100px;
+      background: var(--soft);
+      color: var(--green);
+      font-size: 0.79em;
+      font-weight: 700;
+    }
+    .rank span:first-child { color: var(--ochre); background: var(--warm); }
+    .rank span:nth-child(2) { background: #eaf0d5; }
+    .rank span:last-child { background: var(--surface); border: 1px solid var(--line); }
+    .strip { display: grid; gap: 0.25rem; padding-left: 1rem; border-left: 3px solid var(--green); }
+    .strip p { color: var(--muted); }
+
+    .mock-window {
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: 0.8rem;
+      min-height: 14rem;
+      padding: 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: #e9eeea;
+      font-size: 0.82em;
+    }
+    .mock-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .mock-title { font-weight: 750; }
+    .mock-bell {
+      position: relative;
+      display: grid;
+      width: 2.25rem;
+      height: 2.25rem;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 100px;
+      background: var(--surface);
+    }
+    .bell-shape {
+      position: relative;
+      width: 0.75rem;
+      height: 0.78rem;
+      margin-bottom: 0.12rem;
+      border: 1.5px solid var(--green);
+      border-radius: 50% 50% 20% 20%;
+    }
+    .bell-shape::before, .bell-shape::after {
+      position: absolute;
+      border-radius: 100px;
+      background: var(--green);
+      content: "";
+    }
+    .bell-shape::before { width: 0.95rem; height: 1.5px; left: -0.16rem; bottom: -1px; }
+    .bell-shape::after { width: 0.25rem; height: 0.14rem; left: 0.14rem; bottom: -0.24rem; }
+    .mock-count {
+      position: absolute;
+      display: grid;
+      width: 1rem;
+      height: 1rem;
+      right: -0.2rem;
+      top: -0.13rem;
+      place-items: center;
+      border-radius: 100px;
+      background: var(--green);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 750;
+    }
+    .mock-main, .mock-notice {
+      display: grid;
+      gap: 0.35rem;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--line);
+      border-radius: 0.65rem;
+      background: var(--surface);
+    }
+    .mock-main p, .mock-notice p { color: var(--muted); }
+    .mock-buttons { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .mock-action { padding: 0.22rem 0.56rem; border-radius: 0.32rem; color: white; background: var(--green); }
+    .mock-action.quiet { color: var(--green); background: var(--soft); }
+    .mock-notice { justify-self: end; max-width: 90%; border-left: 3px solid var(--green); box-shadow: 0 6px 18px #17332820; }
+    .notice-points { display: grid; align-content: center; gap: 0.85rem; }
+    .notice-points div { display: grid; gap: 0.2rem; }
+    .notice-points p { color: var(--muted); }
+
+    .api-flow, .checks, .demo { display: grid; gap: 0.55rem; padding: 0; list-style: none; }
+    .api-flow li, .checks li, .demo li {
+      display: grid;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.58em 0.85em;
+      border-radius: 0.55rem;
+      background: var(--surface);
+    }
+    .api-flow li { grid-template-columns: minmax(7rem, 0.52fr) minmax(0, 1.4fr) minmax(0, 1.1fr); }
+    .api-flow li:nth-child(3) { background: var(--soft); }
+    .api-flow code { color: var(--green); font-size: 0.87em; overflow-wrap: anywhere; }
+    .api-flow li > :last-child, .checks li > :last-child { color: var(--muted); }
+    .demo { counter-reset: demo; gap: 0.65rem; }
+    .demo li { grid-template-columns: auto minmax(0, 1fr); align-items: start; counter-increment: demo; }
+    .demo li::before {
+      display: grid;
+      width: 1.55rem;
+      height: 1.55rem;
+      place-items: center;
+      border-radius: 100px;
+      background: var(--soft);
+      color: var(--green);
+      font-weight: 750;
+      content: counter(demo);
+    }
+    .checks li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+    .references { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.84em; }
+    .references a { color: var(--green); text-underline-offset: 0.22em; }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      padding-top: 0.75rem;
+    }
+    .nav-actions { display: flex; align-items: center; gap: 0.45rem; }
+    .controls button {
+      min-height: 2.35rem;
+      padding: 0.34rem 0.78rem;
+      border: 1px solid #b4c9bd;
+      border-radius: 0.45rem;
+      color: var(--ink);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .controls button:hover:not(:disabled) { background: var(--soft); }
+    .controls button:disabled { opacity: 0.55; cursor: default; }
+    #next { background: var(--green); border-color: var(--green); color: white; }
+    #next:hover:not(:disabled) { background: var(--forest); }
+    #slideIndex { min-width: 3.25rem; text-align: center; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+    .screen-hint { font-size: 0.8rem; color: var(--muted); }
+    .presenter:fullscreen {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      width: 100%;
+      padding: 1rem max(1rem, calc((100vw - (100svh - 5.5rem) * 1.7778) / 2));
+      background: var(--canvas);
+    }
+
+    @media (max-width: 48rem), (max-height: 32rem) {
+      .presenter { width: 100%; }
+      .slide { aspect-ratio: auto; min-height: 65svh; }
+      .presenter:fullscreen { display: block; padding: 1rem; overflow-y: auto; }
+      .screen-hint { display: none; }
+    }
+    @media (max-width: 36rem) {
+      .cover, .columns, .three, .notification-layout, .api-flow li, .checks li { grid-template-columns: 1fr; }
+      .cover h1 { font-size: clamp(2.75rem, 14cqw, 4.2rem); }
+      .cover-preview { gap: 0.6rem; }
+      .checks li, .api-flow li { gap: 0.2rem; }
+    }
+    @page { size: A4 landscape; margin: 8mm; }
+    @media print {
+      :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { display: block; padding: 0; }
+      .presenter { width: 100%; }
+      .slide, .slide[hidden] {
+        display: grid !important;
+        min-height: 0;
+        aspect-ratio: 16 / 9;
+        break-inside: avoid;
+        break-after: page;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .slide:last-child { break-after: auto; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="presenter" id="presentation" aria-label="Bài trình bày chức năng Waiting List">
+    <div class="deck" id="slides">
+      <section class="slide cover" aria-labelledby="slide-1-title">
+        <div>
+          <p class="label brand">MedBook</p>
+          <h1 id="slide-1-title">Danh sách chờ lịch khám</h1>
+          <p class="lede">Khi một khung giờ được giải phóng, MedBook tìm bệnh nhân phù hợp và giữ chỗ để họ phản hồi.</p>
+        </div>
+        <figure class="cover-preview">
+          <p class="label">Khung giờ minh họa</p>
+          <p class="time">08:00–08:30</p>
+          <figcaption class="timeline">
+            <strong>Tim mạch</strong>
+            <span>Slot mở lại → Đề xuất → Lịch hẹn</span>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-2-title">
+        <header>
+          <h2 id="slide-2-title">Ghi danh và quản lý</h2>
+        </header>
+        <div class="columns">
+          <article class="card">
+            <p class="label">Patient</p>
+            <h3>Chọn nhu cầu khám</h3>
+            <ul>
+              <li>Chọn chuyên khoa, có thể chỉ định bác sĩ.</li>
+              <li>Xem trạng thái hoặc hủy mục ghi danh.</li>
+              <li>Chấp nhận hoặc từ chối đề xuất còn hạn.</li>
+            </ul>
+          </article>
+          <article class="card green">
+            <p class="label">Staff</p>
+            <h3>Điều phối lịch khám</h3>
+            <ul>
+              <li>Theo dõi các bệnh nhân đang chờ.</li>
+              <li>Cấp và sửa mức trong <strong>Ưu tiên bệnh nhân</strong>.</li>
+              <li>Xác nhận lịch, thu hồi đề xuất hoặc gán slot kèm lý do.</li>
+            </ul>
+            <div class="rank" aria-label="Các mức ưu tiên">
+              <span>3 · Khẩn cấp</span><span>2 · Ưu tiên</span><span>1 · Thường</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-3-title">
+        <header>
+          <h2 id="slide-3-title">Hệ thống chọn ai?</h2>
+          <p class="lede">Scheduler bắt đầu xét khi lịch bị hủy hoặc Staff mở lại một slot đã chặn.</p>
+        </header>
+        <div class="three">
+          <article class="step">
+            <p class="label">Lọc tiêu chí</p>
+            <h3>Khớp khung giờ</h3>
+            <p>Bệnh nhân đã có mức ưu tiên và đang chờ đúng chuyên khoa, đúng bác sĩ nếu có chỉ định.</p>
+          </article>
+          <article class="step">
+            <p class="label">Kiểm tra khả dụng</p>
+            <h3>Tránh xung đột</h3>
+            <p>Loại người có lịch chồng giờ hoặc đang giữ một đề xuất khác.</p>
+          </article>
+          <article class="step">
+            <p class="label">Xếp thứ tự</p>
+            <h3>Chọn người đầu</h3>
+            <p>Mức ưu tiên cao hơn → chỉ định đúng bác sĩ → ghi danh sớm hơn.</p>
+          </article>
+        </div>
+        <div class="strip small">
+          <strong>Điều kiện thời gian</strong>
+          <p>Giờ khám còn ít nhất 15 phút khi phát đề xuất. Khi hết ứng viên, slot khả dụng cho đặt trực tiếp.</p>
+        </div>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-4-title">
+        <header>
+          <h2 id="slide-4-title">Patient thấy đề xuất ở đâu?</h2>
+          <p class="lede">Một đề xuất đang chờ được hiển thị trên cùng tài khoản Patient.</p>
+        </header>
+        <div class="notification-layout">
+          <figure class="mock-window" aria-label="Minh họa giao diện MedBook khi có đề xuất lịch khám">
+            <div class="mock-top">
+              <span class="mock-title">MedBook · Đặt lịch khám</span>
+              <span class="mock-bell" aria-label="Chuông thông báo có 1 đề xuất"><span class="bell-shape" aria-hidden="true"></span><span class="mock-count">1</span></span>
+            </div>
+            <div class="mock-main">
+              <strong>Có khung giờ khám cho bạn</strong>
+              <p>BS. Phạm Mạnh Hùng · Tim mạch</p>
+              <p>Ngày mai · 08:00–08:30</p>
+              <p>Phản hồi trước 16:12 (giờ Việt Nam)</p>
+              <div class="mock-buttons"><span class="mock-action">Chấp nhận</span><span class="mock-action quiet">Từ chối</span></div>
+            </div>
+            <div class="mock-notice">
+              <strong>Có đề xuất lịch khám</strong>
+              <p>BS. Phạm Mạnh Hùng · 08:00</p>
+              <div class="mock-buttons"><span class="mock-action">Xem đề xuất</span></div>
+            </div>
+          </figure>
+          <div class="notice-points">
+            <div><strong>Màn hình chính</strong><p>Xem giờ khám, hạn phản hồi và hai lựa chọn.</p></div>
+            <div><strong>Chuông góc trên</strong><p>Hiện số đề xuất đang chờ và mở phần thông báo.</p></div>
+            <div><strong>Thông báo góc dưới</strong><p>Nút <b>Xem đề xuất</b> đưa Patient tới phần phản hồi.</p></div>
+            <div class="strip"><strong>15 phút để phản hồi</strong><p>Đếm từ lúc hệ thống phát đề xuất.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-5-title">
+        <header>
+          <h2 id="slide-5-title">Một đề xuất có thể kết thúc thế nào?</h2>
+        </header>
+        <div class="columns">
+          <article class="card green">
+            <h3>Chấp nhận</h3>
+            <p>Tạo lịch khám trực tiếp <strong>Chờ xác nhận</strong>. Mục ghi danh chuyển <strong>Đã nhận lịch</strong>. Staff xác nhận lịch.</p>
+          </article>
+          <article class="card warm">
+            <h3>Từ chối hoặc hết hạn</h3>
+            <p>Scheduler xét người kế tiếp cho cùng slot. Mục ghi danh tiếp tục ở trạng thái <strong>Đang chờ</strong>.</p>
+          </article>
+          <article class="card">
+            <h3>Staff thu hồi</h3>
+            <p>Slot mở cho đặt trực tiếp và kết thúc vòng xét hiện tại.</p>
+          </article>
+          <article class="card">
+            <h3>Staff gán thủ công</h3>
+            <p>Tạo lịch cho bệnh nhân được chọn. Nếu gán đè slot đang giữ, đề xuất cũ bị thu hồi.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-6-title">
+        <header>
+          <h2 id="slide-6-title">API ghi sự kiện. Scheduler phát đề xuất.</h2>
+        </header>
+        <ol class="api-flow">
+          <li><strong>Patient</strong><code>POST /api/waiting-list</code><span>Lưu mục ghi danh</span></li>
+          <li><strong>Giải phóng slot</strong><code>POST /api/appointments/:id/cancel<br>PUT /api/slots/:id</code><span>Patient hoặc Staff hủy lịch. Staff có thể mở lại slot đã chặn.</span></li>
+          <li><strong>Scheduler</strong><strong>Đọc sự kiện và ghi offer vào PostgreSQL</strong><span>Giữ slot cùng lúc phát đề xuất</span></li>
+          <li><strong>Trình duyệt</strong><code>GET /api/offers/pending</code><span>Đọc đề xuất của Patient mỗi 5 giây khi trang đang hiển thị</span></li>
+          <li><strong>Patient</strong><code>POST /api/offers/:id/respond</code><span>Gửi <code>Accepted</code> hoặc <code>Declined</code></span></li>
+        </ol>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-7-title">
+        <header>
+          <h2 id="slide-7-title">Demo chuyển lượt trên web</h2>
+          <p class="lede">Dùng một slot Tim mạch ngày mai và hai Patient chưa có đề xuất đang chờ.</p>
+        </header>
+        <ol class="demo">
+          <li><span><strong>Staff</strong> đặt Huy mức 3 và Linh mức 2 trong <b>Ưu tiên bệnh nhân</b>.</span></li>
+          <li><span><strong>Huy và Linh</strong> ghi danh cùng chuyên khoa Tim mạch.</span></li>
+          <li><span><strong>Staff</strong> chọn slot đã chuẩn bị rồi bấm <b>Chặn giờ → Mở lại</b>.</span></li>
+          <li><span><strong>Huy</strong> nhận đề xuất trước, mở từ biểu tượng chuông và từ chối. <strong>Linh</strong> nhận lượt tiếp theo và chấp nhận.</span></li>
+          <li><span><strong>Staff</strong> mở <b>Lịch hẹn</b> và xác nhận lịch của Linh.</span></li>
+        </ol>
+      </section>
+
+      <section class="slide" hidden aria-labelledby="slide-8-title">
+        <header>
+          <h2 id="slide-8-title">Các ca kiểm thử cần thấy</h2>
+        </header>
+        <ul class="checks">
+          <li><strong>Hai bệnh nhân cùng đủ điều kiện</strong><span>Mức ưu tiên mới được dùng khi xét slot tiếp theo.</span></li>
+          <li><strong>Đề xuất đang giữ slot</strong><span>Slot vắng trong giờ trống. Yêu cầu đặt trực tiếp trả 409.</span></li>
+          <li><strong>Đề xuất hết hạn</strong><span>Phản hồi muộn trả <code>OFFER_EXPIRED</code>. Scheduler chuyển lượt.</span></li>
+          <li><strong>Hai yêu cầu chấp nhận đồng thời</strong><span>Chỉ một lịch hẹn được tạo.</span></li>
+          <li><strong>Patient thử đổi mức ưu tiên</strong><span>API từ chối với HTTP 403.</span></li>
+        </ul>
+        <p class="references">
+          <a href="specs/waitlist-feature.md">Đặc tả Waiting List</a>
+          <a href="specs/staff-patient-priority.md">Đặc tả quản lý ưu tiên</a>
+        </p>
+      </section>
+    </div>
+
+    <nav class="controls" aria-label="Điều khiển slide">
+      <div class="nav-actions">
+        <button type="button" id="previous" aria-label="Slide trước">← Trước</button>
+        <span id="slideIndex" role="status" aria-live="polite" aria-atomic="true">1 / 8</span>
+        <button type="button" id="next" aria-label="Slide sau">Tiếp →</button>
+      </div>
+      <span class="screen-hint">Dùng ← → để chuyển slide</span>
+      <button type="button" id="fullscreen">Toàn màn hình</button>
+    </nav>
+  </main>
+
+  <script>
+    const presentation = document.getElementById("presentation");
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const previous = document.getElementById("previous");
+    const next = document.getElementById("next");
+    const fullscreen = document.getElementById("fullscreen");
+    const progress = document.getElementById("slideIndex");
+    let current = 0;
+
+    function showSlide(index) {
+      current = Math.min(slides.length - 1, Math.max(0, index));
+      slides.forEach((slide, position) => { slide.hidden = position !== current; });
+      progress.textContent = `${current + 1} / ${slides.length}`;
+      previous.disabled = current === 0;
+      next.disabled = current === slides.length - 1;
+      const url = new URL(location.href);
+      url.hash = `slide-${current + 1}`;
+      history.replaceState(null, "", url);
+    }
+
+    function readSlideFromUrl() {
+      const slide = location.hash.match(/^#slide-(\d+)$/);
+      showSlide(slide ? Number(slide[1]) - 1 : 0);
+    }
+
+    previous.addEventListener("click", () => showSlide(current - 1));
+    next.addEventListener("click", () => showSlide(current + 1));
+    window.addEventListener("hashchange", readSlideFromUrl);
+    document.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      const destinations = {
+        ArrowLeft: current - 1,
+        ArrowRight: current + 1,
+        Home: 0,
+        End: slides.length - 1,
+      };
+      if (!Object.hasOwn(destinations, event.key)) return;
+      event.preventDefault();
+      showSlide(destinations[event.key]);
+    });
+
+    fullscreen.hidden = !document.fullscreenEnabled;
+    fullscreen.addEventListener("click", async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await presentation.requestFullscreen();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      fullscreen.textContent = document.fullscreenElement ? "Thoát toàn màn hình" : "Toàn màn hình";
+    });
+    readSlideFromUrl();
+  </script>
+</body>
+</html>
