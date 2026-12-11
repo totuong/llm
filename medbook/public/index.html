@@ -143,7 +143,26 @@
             <p class="eyebrow">MedBook</p>
             <h1 id="pageTitle">Lịch khám</h1>
           </div>
-          <p id="apiStatus" class="status" role="status">Đang kết nối</p>
+          <div class="topbar-actions">
+            <p id="apiStatus" class="status" role="status">Đang kết nối</p>
+            <div id="offerNotifications" class="offer-notifications hidden">
+              <button id="offerBell" class="btn btn--quiet offer-bell" type="button" aria-label="Thông báo" aria-expanded="false" aria-controls="offerNotificationsPanel">
+                <span class="bell-icon" aria-hidden="true"></span>
+                <span id="offerBadge" class="offer-badge hidden" aria-hidden="true">1</span>
+              </button>
+              <section id="offerNotificationsPanel" class="panel offer-notifications-panel hidden" aria-labelledby="offerNotificationsTitle">
+                <h2 id="offerNotificationsTitle">Thông báo</h2>
+                <p id="offerNotificationsEmpty">Bạn chưa có đề xuất lịch khám.</p>
+                <div id="offerNotificationDetails" class="offer-notification-details hidden">
+                  <strong>Có khung giờ khám cho bạn</strong>
+                  <p id="offerNotificationDoctor"></p>
+                  <p id="offerNotificationTime"></p>
+                  <p id="offerNotificationDeadline"></p>
+                  <button id="openOfferFromBell" class="btn btn--primary btn--sm" type="button">Xem đề xuất</button>
+                </div>
+              </section>
+            </div>
+          </div>
         </header>
 
         <!-- ───────────  BỆNH NHÂN  ─────────── -->
@@ -154,7 +173,7 @@
             <div><dt>Khung giờ trống</dt><dd id="patientSlotMetric">0</dd></div>
           </dl>
 
-          <section id="patientOffer" class="panel waitlist-offer hidden" aria-label="Đề xuất lịch khám" aria-live="polite"></section>
+          <section id="patientOffer" class="panel waitlist-offer hidden" aria-label="Đề xuất lịch khám" aria-live="polite" tabindex="-1"></section>
 
           <div class="cols">
             <section class="panel">
@@ -311,9 +330,27 @@
             </header>
             <div id="staffWaitlistEntries" class="waitlist-list"></div>
           </section>
+
+          <section id="staffPatientPriorities" class="panel" aria-labelledby="staffPatientPrioritiesTitle">
+            <header class="panel-head">
+              <div>
+                <h2 id="staffPatientPrioritiesTitle">Ưu tiên bệnh nhân</h2>
+                <p>Mức đã lưu được dùng trong các lượt xét danh sách chờ tiếp theo.</p>
+              </div>
+              <button id="refreshPatientPriorities" class="btn btn--quiet" type="button">Tải lại</button>
+            </header>
+            <div id="patientPriorityEntries" class="waitlist-list"></div>
+          </section>
         </section>
       </main>
     </div>
+
+    <aside id="offerCornerNotice" class="panel offer-corner-notice hidden" aria-labelledby="offerCornerTitle">
+      <button id="dismissOfferNotice" class="btn btn--quiet btn--sm offer-notice-dismiss" type="button" aria-label="Đóng thông báo">×</button>
+      <h2 id="offerCornerTitle">Có đề xuất lịch khám</h2>
+      <p id="offerCornerSummary"></p>
+      <button id="openOfferFromNotice" class="btn btn--primary btn--sm" type="button">Xem đề xuất</button>
+    </aside>
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

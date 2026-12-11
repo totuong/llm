@@ -15,6 +15,16 @@ async function listManageableSlots({ date }) {
   return slotRepository.listAllUpcoming({ date });
 }
 
+async function ensureSlotDoesNotOverlap(client, slot) {
+  // Keep the overlap check and write serialized for this doctor across transactions.
+  if (!(await slotRepository.lockDoctorSchedule(client, slot.doctorId))) {
+    throw httpError(404, "Không tìm thấy bác sĩ");
+  }
+  if (await slotRepository.hasOverlappingSlot(client, slot)) {
+    throw httpError(409, "Bác sĩ đã có khung giờ làm việc trùng thời gian");
+  }
+}
+
 async function createSlot({ doctorId, date, startTime, endTime }) {
   const id = positiveId(required(doctorId, "doctorId"), true);
   if (!id || !validDate(date)) throw httpError(400, "Bác sĩ hoặc ngày khám không hợp lệ");
@@ -22,14 +32,11 @@ async function createSlot({ doctorId, date, startTime, endTime }) {
   const end = normalizeTime(endTime);
   if (start >= end) throw httpError(400, "Giờ bắt đầu phải trước giờ kết thúc");
 
-  try {
-    return await slotRepository.createSlot({ doctorId: id, date, startTime: start, endTime: end });
-  } catch (error) {
-    if (error.code === "23503" && error.constraint === "slots_doctor_id_fkey") {
-      throw httpError(404, "Không tìm thấy bác sĩ");
-    }
-    throw error;
-  }
+  const slot = { doctorId: id, date, startTime: start, endTime: end };
+  return withTransaction(async (client) => {
+    await ensureSlotDoesNotOverlap(client, slot);
+    return slotRepository.createSlot(client, slot);
+  });
 }
 
 async function updateSlot({ id, startTime, endTime, status }) {
@@ -57,6 +64,15 @@ async function updateSlot({ id, startTime, endTime, status }) {
     if (start !== undefined || end !== undefined) {
       if (proposed.start_time >= proposed.end_time) {
         throw httpError(400, "Giờ bắt đầu phải trước giờ kết thúc");
+      }
+      if (proposed.start_time !== slot.start_time || proposed.end_time !== slot.end_time) {
+        await ensureSlotDoesNotOverlap(client, {
+          doctorId: slot.doctor_id,
+          date: slot.date,
+          startTime: proposed.start_time,
+          endTime: proposed.end_time,
+          excludeId: slot.id,
+        });
       }
       if (active) {
         await waitlistRepository.lockPatient(client, active.patient_id);

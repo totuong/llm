@@ -8,6 +8,7 @@ import {
   onClick,
   renderRail,
 } from "../ui.js";
+import { renderOfferNotifications, resetOfferNotifications } from "./offerNotifications.js";
 
 let offerRequest = 0;
 let visibleOfferId = null;
@@ -245,6 +246,7 @@ export async function loadPatientOffer() {
   visibleOfferId = offer?.id ?? null;
   const panel = el("patientOffer");
   panel.classList.toggle("hidden", !offer);
+  renderOfferNotifications(offer);
   if (!offer) {
     panel.innerHTML = "";
     return;
@@ -298,4 +300,5 @@ export function stopOfferPolling() {
   el("patientOffer").classList.add("hidden");
   el("patientOffer").innerHTML = "";
   el("myWaitlist").innerHTML = "";
+  resetOfferNotifications();
 }

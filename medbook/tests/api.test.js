@@ -232,6 +232,55 @@ async function createFutureSlot(doctorId = 1, startTime = "10:00", endTime = "10
   return result.body.data.id;
 }
 
+test("staff cannot add duplicate or overlapping slots for the same doctor on the same date", async () => {
+  const date = "2099-01-20";
+  const original = await createFutureSlot();
+  await call(2, `/slots/${original}`, "PUT", { status: "booked" });
+  for (const [startTime, endTime] of [["10:00:00", "10:30:00"], ["09:45", "10:15"], ["10:15", "10:45"]]) {
+    const result = await call(2, "/slots", "POST", { doctorId: 1, date, startTime, endTime });
+    assert.equal(result.response.status, 409);
+    assert.equal(result.body.error, "Bác sĩ đã có khung giờ làm việc trùng thời gian");
+  }
+  await createFutureSlot(1, "10:30", "11:00");
+  await createFutureSlot(4);
+  const otherDay = await call(2, "/slots", "POST", {
+    doctorId: 1, date: "2099-01-21", startTime: "10:00", endTime: "10:30",
+  });
+  assert.equal(otherDay.response.status, 201);
+});
+
+test("staff cannot move a slot into another slot for the same doctor", async () => {
+  await createFutureSlot();
+  const slotId = await createFutureSlot(1, "10:30", "11:00");
+  const rejected = await call(2, `/slots/${slotId}`, "PUT", { startTime: "10:15" });
+  assert.equal(rejected.response.status, 409);
+  assert.equal(rejected.body.error, "Bác sĩ đã có khung giờ làm việc trùng thời gian");
+  const changed = await call(2, `/slots/${slotId}`, "PUT", { endTime: "11:30" });
+  assert.equal(changed.response.status, 200);
+  assert.equal(changed.body.data.startTime, "10:30");
+  assert.equal(changed.body.data.endTime, "11:30");
+});
+
+test("concurrent slot creation and edits serialize the doctor's schedule checks", async () => {
+  const date = "2099-01-20";
+  const firstSlot = { doctorId: 1, date, startTime: "10:00", endTime: "10:30" };
+  const creates = await Promise.all([
+    call(2, "/slots", "POST", firstSlot),
+    call(7, "/slots", "POST", firstSlot),
+  ]);
+  assert.deepEqual(creates.map(({ response }) => response.status).sort(), [201, 409]);
+
+  const slotId = await createFutureSlot(1, "12:00", "12:30");
+  const [create, edit] = await Promise.all([
+    call(2, "/slots", "POST", { ...firstSlot, startTime: "11:00", endTime: "11:30" }),
+    call(7, `/slots/${slotId}`, "PUT", { startTime: "11:15", endTime: "11:45" }),
+  ]);
+  assert.ok(
+    (create.response.status === 201 && edit.response.status === 409)
+    || (create.response.status === 409 && edit.response.status === 200),
+  );
+});
+
 async function reopen(slotId) {
   for (const status of ["booked", "available"]) {
     const result = await call(2, `/slots/${slotId}`, "PUT", { status });
@@ -254,6 +303,80 @@ async function pending(user) {
 function respond(user, id, decision = "Accepted") {
   return call(user, `/offers/${id}/respond`, "POST", { decision });
 }
+
+function setPriority(user, patientId, priority) {
+  return call(user, `/staff/patients/${patientId}/priority`, "PATCH", { waitlist_priority: priority });
+}
+
+test("only staff can read or update patient priorities", async () => {
+  const listPath = "/api/staff/patients/priorities";
+  const patchPath = "/api/staff/patients/1/priority";
+  const change = { method: "PATCH", body: JSON.stringify({ waitlist_priority: 3 }) };
+  for (const [url, options] of [[listPath, {}], [patchPath, change]]) {
+    const anonymous = await request(url, options);
+    assert.equal(anonymous.response.status, 401);
+    assert.equal(anonymous.body.code, "UNAUTHENTICATED");
+    const patient = await request(url, { ...options, headers: headers(1) });
+    assert.equal(patient.response.status, 403);
+    assert.equal(patient.body.code, "FORBIDDEN");
+  }
+  const list = await call(2, "/staff/patients/priorities");
+  assert.equal(list.response.status, 200);
+  assert.equal(list.body.data.find(({ id }) => id === 1).waitlist_priority, 1);
+  assert.ok(list.body.data.every((patient) =>
+    Object.keys(patient).sort().join(",") === "id,name,waitlist_priority",
+  ));
+});
+
+test("staff can set an unset priority and update a saved priority with validation", async () => {
+  await pool.query("update patients set waitlist_priority = null where id = 1");
+  const before = await call(2, "/staff/patients/priorities");
+  assert.equal(before.body.data.find(({ id }) => id === 1).waitlist_priority, null);
+  assert.equal((await call(1, "/waiting-list", "POST", { specialization_id: 1 })).body.code, "PRIORITY_UNSET");
+
+  const assigned = await setPriority(2, 1, 3);
+  assert.equal(assigned.response.status, 200);
+  assert.deepEqual(assigned.body.data, { id: 1, name: "Nguyễn Minh An", waitlist_priority: 3 });
+  assert.equal((await join(1)).status, "active");
+
+  const changed = await setPriority(2, 1, 2);
+  assert.equal(changed.response.status, 200);
+  assert.equal(changed.body.data.waitlist_priority, 2);
+  for (const body of [{}, { waitlist_priority: "3" }, { waitlist_priority: 1.5 }, { waitlist_priority: null },
+    { waitlist_priority: 4 }, { waitlist_priority: 1, name: "Unexpected" }]) {
+    const invalid = await call(2, "/staff/patients/1/priority", "PATCH", body);
+    assert.equal(invalid.response.status, 400);
+    assert.equal(invalid.body.code, "INVALID_INPUT");
+  }
+  assert.equal((await setPriority(2, "1x", 3)).body.code, "INVALID_INPUT");
+  const missing = await setPriority(2, 999999, 3);
+  assert.equal(missing.response.status, 404);
+  assert.equal(missing.body.code, "PATIENT_NOT_FOUND");
+
+  await migrateAndSeed();
+  const after = await call(2, "/staff/patients/priorities");
+  assert.equal(after.body.data.find(({ id }) => id === 1).waitlist_priority, 2);
+});
+
+test("staff priority updates reorder the next offer and preserve a pending offer", async () => {
+  const slotId = await createFutureSlot();
+  await join(4);
+  await join(3);
+  await reopen(slotId);
+  assert.equal((await setPriority(2, 3, 1)).response.status, 200);
+  await sweepOffers();
+  const firstOffer = await pending(3);
+  assert.equal(firstOffer.slot_id, slotId);
+  assert.equal(await pending(4), null);
+
+  assert.equal((await setPriority(7, 3, 3)).response.status, 200);
+  await sweepOffers();
+  assert.deepEqual(await pending(3), firstOffer);
+  assert.equal(await pending(4), null);
+  assert.equal((await respond(3, firstOffer.id, "Declined")).response.status, 200);
+  await sweepOffers();
+  assert.equal((await pending(4)).slot_id, slotId);
+});
 
 test("validates enrollment, role, ownership and lists the requested entry scope", async () => {
   const anonymous = await request("/api/waiting-list");
@@ -411,7 +534,7 @@ test("staff can revoke or overwrite an offer with an audit record and can assign
 
 test("offer acceptance conflicts with a later legacy booking and future writes protect assigned appointments", async () => {
   const target = await createFutureSlot();
-  const overlap = await createFutureSlot(4, "10:15", "10:45");
+  const overlap = await createFutureSlot(2, "10:15", "10:45");
   const adjacent = await createFutureSlot(4, "10:45", "11:15");
   await join(4);
   await join(3);
@@ -428,7 +551,7 @@ test("offer acceptance conflicts with a later legacy booking and future writes p
   assert.equal((await call(3, "/appointments", "POST", { slotId: adjacent })).response.status, 201);
   assert.equal((await call(2, `/slots/${adjacent}`, "PUT", { startTime: "10:15" })).response.status, 409);
   assert.equal((await call(2, `/slots/${target}`, "PUT", { endTime: "10:46" })).response.status, 409);
-  const anotherOverlap = await createFutureSlot(4, "10:29", "10:31");
+  const anotherOverlap = await createFutureSlot(3, "10:29", "10:31");
   assert.equal((await call(3, "/appointments", "POST", { slotId: anotherOverlap })).response.status, 409);
   assert.equal((await call(2, `/staff/slots/${anotherOverlap}/assign`, "POST", {
     patient_id: 2, reason: "Overlap",

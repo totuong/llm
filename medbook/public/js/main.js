@@ -29,6 +29,8 @@ import {
   manageOffer,
   resetStaffWaitlist,
 } from "./views/staff.js";
+import { clearPatientPriorities, loadPatientPriorities } from "./views/patientPriorities.js";
+import { bindOfferNotifications } from "./views/offerNotifications.js";
 
 /* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
 
@@ -64,6 +66,7 @@ const NAV = {
     ["staffAppointments", "Lịch hẹn"],
     ["manageSlots", "Lịch làm việc"],
     ["staffWaitlist", "Danh sách chờ"],
+    ["staffPatientPriorities", "Ưu tiên bệnh nhân"],
   ],
 };
 
@@ -93,6 +96,7 @@ function renderUserShell() {
   el("pageTitle").textContent = patient ? "Đặt lịch khám" : "Điều phối trong ngày";
   el("patientView").classList.toggle("hidden", !patient);
   el("staffView").classList.toggle("hidden", patient);
+  el("offerNotifications").classList.toggle("hidden", !patient);
   renderNav();
 }
 
@@ -116,7 +120,11 @@ async function loadAfterLogin() {
   await loadSpecializations();
   await loadDoctors();
   renderSlotDoctorOptions();
-  await loadAll();
+  if (state.user.role === "staff") {
+    await Promise.all([loadAll(), loadPatientPriorities()]);
+  } else {
+    await loadAll();
+  }
 }
 
 /* Mọi handler đều đi qua đây để lỗi API hiện thành toast thay vì im lặng. */
@@ -136,11 +144,13 @@ function bindEvents() {
   el("logoutBtn").addEventListener("click", () => {
     stopOfferPolling();
     resetStaffWaitlist();
+    clearPatientPriorities();
     el("staffWaitlistEntries").innerHTML = "";
     state.selectedDoctorId = null;
     showLogin();
   });
   el("themeToggle").addEventListener("click", toggleTheme);
+  bindOfferNotifications();
 
   el("searchDoctorsBtn").addEventListener("click", guard(loadDoctors));
   el("specializationFilter").addEventListener("change", guard(loadDoctors));
@@ -161,6 +171,7 @@ function bindEvents() {
   el("slotForm").addEventListener("submit", guard(createSlot));
   el("staffOfferForm").addEventListener("submit", guard(manageOffer));
   el("refreshStaffWaitlist").addEventListener("click", guard(loadStaffWaitlist));
+  el("refreshPatientPriorities").addEventListener("click", guard(loadPatientPriorities));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }

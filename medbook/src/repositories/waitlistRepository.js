@@ -223,6 +223,18 @@ function getEnrollmentCriteria(client, patientId, specializationId, doctorId) {
     from patients p left join doctors d on d.id = $3 where p.id = $1`, [patientId, specializationId, doctorId]);
 }
 
+async function listPatientPriorities() {
+  const { rows } = await pool.query(
+    "select id, name, waitlist_priority from patients order by name, id",
+  );
+  return rows;
+}
+
+function updatePatientPriority(patientId, priority) {
+  return first(pool, `update patients set waitlist_priority = $2 where id = $1
+    returning id, name, waitlist_priority`, [patientId, priority]);
+}
+
 function addEntry(client, patientId, specializationId, doctorId) {
   return first(client, `insert into waiting_list_entries (patient_id, specialization_id, doctor_id)
     values ($1, $2, $3) on conflict (patient_id, specialization_id, doctor_id) where status = 'active'
@@ -273,6 +285,8 @@ module.exports = {
   readStaffOffer,
   addIntervention,
   getEnrollmentCriteria,
+  listPatientPriorities,
+  updatePatientPriority,
   addEntry,
   listEntries,
   findEntry,

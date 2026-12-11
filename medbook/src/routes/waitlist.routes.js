@@ -85,6 +85,14 @@ router.post("/offers/:id/respond", patient, json, respond((req) => {
 }));
 
 router.get("/staff/waiting-list", staff, respond(() => waitlistRepository.listEntries()));
+router.get("/staff/patients/priorities", staff, respond(() => waitlistRepository.listPatientPriorities()));
+
+router.patch("/staff/patients/:id/priority", staff, json, respond((req) => {
+  const id = readId(req.params.id, "ID bệnh nhân", true);
+  const { waitlist_priority } = bodyWithFields(req, "waitlist_priority");
+  return waitlistService.setPatientPriority(id, waitlist_priority);
+}));
+
 router.get("/staff/slots/:id/offer", staff, respond((req) =>
   offerService.getStaffOffer(readId(req.params.id, "ID khung giờ", true)),
 ));

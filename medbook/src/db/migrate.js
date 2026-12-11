@@ -42,6 +42,9 @@ async function migrate(client) {
       status varchar(20) not null default 'available' check (status in ('available', 'booked'))
     );
 
+    create index if not exists slots_doctor_date_start_idx
+      on slots (doctor_id, date, start_time) include (end_time);
+
     create table if not exists appointments (
       id serial primary key,
       patient_id integer not null references patients(id),

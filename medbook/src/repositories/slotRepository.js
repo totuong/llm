@@ -50,14 +50,32 @@ async function listAvailableByDoctor(doctorId, date) {
   return query(slotSelect(where), params);
 }
 
-async function createSlot({ doctorId, date, startTime, endTime, status = "available" }) {
-  const rows = await query(
-    `insert into slots (doctor_id, date, start_time, end_time, status)
-     values ($1, $2, $3, $4, $5)
-     returning id`,
-    [doctorId, date, startTime, endTime, status],
+async function lockDoctorSchedule(client, doctorId) {
+  const { rowCount } = await client.query("select id from doctors where id = $1 for no key update", [doctorId]);
+  return rowCount === 1;
+}
+
+async function hasOverlappingSlot(client, { doctorId, date, startTime, endTime, excludeId = null }) {
+  const { rows: [result] } = await client.query(
+    `select exists (
+      select 1 from slots
+      where doctor_id = $1 and date = $2
+        and start_time < $4 and end_time > $3 and start_time < end_time
+        and ($5::integer is null or id <> $5)
+    ) as overlaps`,
+    [doctorId, date, startTime, endTime, excludeId],
   );
-  return findDetailedById(rows[0].id);
+  return result.overlaps;
+}
+
+async function createSlot(client, { doctorId, date, startTime, endTime }) {
+  const { rows } = await client.query(
+    `insert into slots (doctor_id, date, start_time, end_time, status)
+     values ($1, $2, $3, $4, 'available')
+     returning id`,
+    [doctorId, date, startTime, endTime],
+  );
+  return findDetailedById(rows[0].id, client);
 }
 
 async function findDetailedById(id, client = pool) {
@@ -110,6 +128,8 @@ module.exports = {
   listAvailable,
   listAllUpcoming,
   listAvailableByDoctor,
+  lockDoctorSchedule,
+  hasOverlappingSlot,
   createSlot,
   findDetailedById,
   findForUpdate,

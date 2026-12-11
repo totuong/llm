@@ -2,6 +2,8 @@
 
 ## 1. Context & Scope
 
+Quyền Staff xem và cập nhật mức ưu tiên được mô tả trong [đặc tả quản lý mức ưu tiên bệnh nhân](./staff-patient-priority.md).
+
 MedBook là ứng dụng demo Node.js/Express, PostgreSQL và giao diện JavaScript thuần. Sáu bảng hiện có là `patients`, `users`, `specializations`, `doctors`, `slots` và `appointments`. Bệnh nhân tìm bác sĩ, xem slot trống, đặt lịch và hủy lịch của mình. Nhân viên xem, xác nhận, hủy lịch và quản lý slot. Khi một lịch bị hủy, slot trở lại `available`. Việc tìm và liên hệ người đang chờ hiện diễn ra thủ công. Code hiện tại chưa có danh sách chờ, Notification Service, dữ liệu ưu tiên y tế hay API đổi lịch hẹn. Sửa giờ của một slot bằng `PUT /api/slots/:id` là thao tác quản lý slot của Staff.
 
 | Phân loại | Ranh giới MVP |

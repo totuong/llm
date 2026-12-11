@@ -143,6 +143,15 @@ function enroll(patientId, specializationId, doctorId) {
   });
 }
 
+async function setPatientPriority(patientId, priority) {
+  if (![1, 2, 3].includes(priority)) {
+    throw httpError(400, "Mức ưu tiên phải là số nguyên 1, 2 hoặc 3", "INVALID_INPUT");
+  }
+  const patient = await waitlistRepository.updatePatientPriority(patientId, priority);
+  if (!patient) throw httpError(404, "Không tìm thấy bệnh nhân", "PATIENT_NOT_FOUND");
+  return patient;
+}
+
 async function withdraw(patientId, entryId) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     try {
@@ -176,4 +185,4 @@ async function withdraw(patientId, entryId) {
   throw httpError(409, "Mục chờ vừa thay đổi, vui lòng thử lại", "ENTRY_CHANGED");
 }
 
-module.exports = { dispatchNextAvailableSlot, enroll, withdraw };
+module.exports = { dispatchNextAvailableSlot, enroll, setPatientPriority, withdraw };

@@ -727,6 +727,133 @@ select {
   letter-spacing: -0.028em;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+}
+
+.offer-notifications {
+  position: relative;
+}
+
+.offer-bell {
+  position: relative;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: var(--r-full);
+}
+
+.offer-bell[aria-expanded="true"] {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.bell-icon {
+  position: relative;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-bottom: 0.2rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 55% 55% 20% 20%;
+}
+
+.bell-icon::before,
+.bell-icon::after {
+  position: absolute;
+  border-radius: var(--r-full);
+  background: currentcolor;
+  content: "";
+}
+
+.bell-icon::before {
+  inset-inline: -0.2rem;
+  bottom: -1px;
+  height: 1.5px;
+}
+
+.bell-icon::after {
+  inset-inline: 30%;
+  bottom: -0.3rem;
+  height: 0.17rem;
+}
+
+.offer-badge {
+  position: absolute;
+  inset-block-start: -0.22rem;
+  inset-inline-end: -0.22rem;
+  display: grid;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  place-items: center;
+  border: 1px solid var(--surface);
+  border-radius: var(--r-full);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.panel.offer-notifications-panel,
+.panel.offer-corner-notice {
+  width: min(22rem, calc(100vw - 2rem));
+  gap: var(--gap-2);
+  padding: var(--gap-4);
+  box-shadow: var(--shadow-2);
+  overflow-wrap: anywhere;
+}
+
+.offer-notifications-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.6rem);
+  inset-inline-end: 0;
+  z-index: 30;
+}
+
+.panel.offer-corner-notice {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 45;
+  padding-inline-end: 3.5rem;
+  border-inline-start: 3px solid var(--brand);
+}
+
+.offer-notifications-panel h2,
+.offer-corner-notice h2 {
+  font-size: var(--text-sm);
+}
+
+.offer-notifications-panel p,
+.offer-corner-notice p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.offer-notification-details {
+  display: grid;
+  gap: var(--gap-2);
+  padding-top: var(--gap-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.offer-notification-details .btn {
+  justify-self: start;
+}
+
+.offer-corner-notice #openOfferFromNotice {
+  align-self: flex-start;
+}
+
+.offer-notice-dismiss {
+  position: absolute;
+  inset-block-start: var(--gap-3);
+  inset-inline-end: var(--gap-3);
+  min-width: 2rem;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
